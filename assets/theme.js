@@ -56,6 +56,15 @@
       note: 'Navy sidebar and a two-column list of clips, like a résumé.',
       fonts: 'family=Public+Sans:wght@400;500;600;700&family=Spectral:ital,wght@0,400;0,500;0,600;1,400',
     },
+    {
+      id: 'sawtooth',
+      name: 'Sawtooth',
+      note: 'A mountain skyline at dusk that moves as you scroll.',
+      fonts:
+        'family=Instrument+Sans:wght@400;500;600;700' +
+        '&family=Instrument+Serif:ital@0;1' +
+        '&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,600;1,6..72,400',
+    },
   ];
 
   var root = document.documentElement;
