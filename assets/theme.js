@@ -1,14 +1,11 @@
-// Loaded in <head> on every page so the saved theme is applied before the page
-// paints. On the home page it also builds the theme picker in the About section.
+// Loaded in <head> on every page so the saved theme is applied before paint.
+// Theme changes are controlled by the portfolio owner in /manage/ and synced from the API.
 (function () {
   'use strict';
 
-  var STORAGE_KEY = 'jack-mcelwee-portfolio:theme';
-  var DEFAULT_ID = 'index';
   var FONTS_URL = 'https://fonts.googleapis.com/css2?';
+  var DEFAULT_ID = 'index';
 
-  // Index uses the IBM Plex fonts every page already loads; the others add
-  // their own Google Fonts only when chosen.
   var THEMES = [
     {
       id: 'index',
@@ -61,10 +58,18 @@
     },
   ];
 
-  var BLOCKED_MESSAGE =
-    'This browser is blocking saved site settings, so your theme will reset when you leave the page.';
-
   var root = document.documentElement;
+  var slugMeta = document.querySelector('meta[name="portfolio-slug"]');
+  var slug = slugMeta ? slugMeta.getAttribute('content') || 'default' : 'default';
+  var STORAGE_KEY = 'portfolio:theme-cache:' + slug;
+
+  var storage = null;
+  try {
+    storage = window.localStorage;
+    storage.getItem(STORAGE_KEY);
+  } catch (err) {
+    storage = null;
+  }
 
   function findTheme(id) {
     for (var i = 0; i < THEMES.length; i += 1) {
@@ -74,29 +79,6 @@
   }
 
   var defaultTheme = findTheme(DEFAULT_ID);
-
-  // Reading localStorage throws when the browser blocks site storage (some
-  // private modes, blocked cookies). The picker then says so instead of
-  // pretending the choice was saved.
-  var storage = null;
-  try {
-    storage = window.localStorage;
-    storage.getItem(STORAGE_KEY);
-  } catch (err) {
-    storage = null;
-  }
-
-  function savedTheme() {
-    if (!storage) return defaultTheme;
-    var id = storage.getItem(STORAGE_KEY);
-    if (id === null) return defaultTheme;
-    var theme = findTheme(id);
-    if (theme) return theme;
-    // A theme saved by an older version of the site that no longer exists.
-    storage.removeItem(STORAGE_KEY);
-    console.warn('Saved theme "' + id + '" does not exist any more; showing ' + DEFAULT_ID + '.');
-    return defaultTheme;
-  }
 
   function loadFonts(theme) {
     if (!theme.fonts) return;
@@ -113,84 +95,55 @@
     loadFonts(theme);
     root.setAttribute('data-theme', theme.id);
     var meta = document.querySelector('meta[name="theme-color"]');
-    if (!meta) throw new Error('Page is missing <meta name="theme-color">');
-    var color = getComputedStyle(root).getPropertyValue('--theme-color').trim();
-    if (color) meta.setAttribute('content', color);
+    if (meta) {
+      var color = getComputedStyle(root).getPropertyValue('--theme-color').trim();
+      if (color) meta.setAttribute('content', color);
+    }
+    return theme;
   }
 
-  function showWarning(warning, message) {
-    warning.textContent = message;
-    warning.hidden = false;
+  function applyById(id) {
+    var theme = findTheme(id) || defaultTheme;
+    return apply(theme);
   }
 
-  function choose(theme, warning) {
-    apply(theme);
-    if (!storage) return;
+  function cacheTheme(id) {
+    var theme = findTheme(id);
+    if (!theme || !storage) return;
     try {
       storage.setItem(STORAGE_KEY, theme.id);
-      warning.hidden = true;
     } catch (err) {
-      showWarning(
-        warning,
-        'This browser would not save your choice (' + err.name + '), so the theme will reset when you leave the page.'
-      );
+      // Ignore storage quota / privacy mode errors when caching theme preference.
     }
   }
 
-  function option(theme, current, warning) {
-    var label = document.createElement('label');
-    label.className = 'theme-option';
-
-    var input = document.createElement('input');
-    input.type = 'radio';
-    input.name = 'site-theme';
-    input.value = theme.id;
-    input.checked = theme.id === current.id;
-    input.addEventListener('change', function () {
-      choose(theme, warning);
-    });
-
+  function buildSwatch(themeId) {
     var swatch = document.createElement('span');
     swatch.className = 'swatch';
-    swatch.setAttribute('data-preview', theme.id);
+    swatch.setAttribute('data-preview', themeId);
     swatch.setAttribute('aria-hidden', 'true');
     ['sw-rail', 'sw-title', 'sw-text', 'sw-accent'].forEach(function (part) {
       var piece = document.createElement('i');
       piece.className = part;
       swatch.appendChild(piece);
     });
-
-    var name = document.createElement('span');
-    name.className = 'theme-name';
-    name.textContent = theme.name;
-
-    var note = document.createElement('span');
-    note.className = 'theme-desc';
-    note.textContent = theme.note;
-
-    label.appendChild(input);
-    label.appendChild(swatch);
-    label.appendChild(name);
-    label.appendChild(note);
-    return label;
+    return swatch;
   }
 
-  function buildPicker(current) {
-    var picker = document.getElementById('theme-picker');
-    if (!picker) return;
-    var list = picker.querySelector('.theme-options');
-    var warning = picker.querySelector('.theme-warn');
-    if (!list || !warning) throw new Error('#theme-picker needs .theme-options and .theme-warn');
-    THEMES.forEach(function (theme) {
-      list.appendChild(option(theme, current, warning));
-    });
-    if (!storage) showWarning(warning, BLOCKED_MESSAGE);
-    picker.hidden = false;
+  var initial = defaultTheme;
+  if (storage) {
+    var cached = storage.getItem(STORAGE_KEY);
+    if (cached) {
+      initial = findTheme(cached) || defaultTheme;
+    }
   }
+  apply(initial);
 
-  var current = savedTheme();
-  apply(current);
-  document.addEventListener('DOMContentLoaded', function () {
-    buildPicker(current);
-  });
+  window.PortfolioTheme = {
+    THEMES: THEMES,
+    findTheme: findTheme,
+    applyById: applyById,
+    cacheTheme: cacheTheme,
+    buildSwatch: buildSwatch,
+  };
 })();

@@ -6,6 +6,8 @@
     <title>Jack McElwee · News Reporter</title>
     <meta name="description" content="Portfolio of Jack McElwee, news reporter for The Arbiter, Boise State University&#x27;s independent student newspaper." />
     <meta name="theme-color" content="#f6f6f4" />
+    <meta name="portfolio-api" content="https://portfolio.mrodhansen.com" />
+    <meta name="portfolio-slug" content="jack-mcelwee" />
     <meta property="og:type" content="profile" />
     <meta property="og:title" content="Jack McElwee · News Reporter" />
     <meta property="og:description" content="Reporting on Boise State, the city of Boise and Idaho for The Arbiter." />
@@ -27,33 +29,35 @@
         <a class="mark" href="#top">Jack McElwee</a>
         <nav class="nav" aria-label="Sections">
           <a href="#top">Overview</a>
-          <a href="#work">Work <span class="n">13</span></a>
+          <a href="#work">Work <span class="n" id="nav-work-count">13</span></a>
+          <a href="#documents" id="nav-documents" hidden>Documents <span class="n" id="nav-documents-count">0</span></a>
           <a href="#about">About</a>
           <a class="out" href="https://www.arbiteronline.com/author/jackmcelwee/" target="_blank" rel="noopener"
             >Arbiter <span class="n" aria-hidden="true">↗</span></a
           >
         </nav>
         <p class="rail-foot">
-          <strong>News Reporter</strong>
-          The Arbiter · Boise State
+          <strong id="rail-role">News Reporter</strong>
+          <span id="rail-publication">The Arbiter · Boise State</span>
+          <a class="rail-manage" href="manage/">Manage</a>
         </p>
       </aside>
 
-      <main class="main">
+      <main class="main" data-portfolio-page="home">
         <header class="hero section" id="top">
-          <p class="label muted">Portfolio · News Reporter</p>
-          <h1>Jack McElwee</h1>
-          <p class="lede">
+          <p class="label muted" id="hero-label">Portfolio · News Reporter</p>
+          <h1 id="hero-name">Jack McElwee</h1>
+          <p class="lede" id="hero-lede">
             News reporter for The Arbiter, Boise State University's independent student
             newspaper, covering campus, the city of Boise and Idaho.
           </p>
           <div class="actions">
             <a class="btn btn-solid" href="#work">Read the work</a>
-            <a class="btn" href="https://www.arbiteronline.com/author/jackmcelwee/" target="_blank" rel="noopener"
+            <a class="btn" id="hero-author-link" href="https://www.arbiteronline.com/author/jackmcelwee/" target="_blank" rel="noopener"
               >Author page on The Arbiter <span aria-hidden="true">↗</span></a
             >
           </div>
-          <dl class="stats">
+          <dl class="stats" id="hero-stats">
             <div class="stat"><dt>Published stories</dt><dd>13</dd></div>
             <div class="stat"><dt>News</dt><dd>11</dd></div>
             <div class="stat"><dt>Culture</dt><dd>2</dd></div>
@@ -65,7 +69,7 @@
           <div class="section-head">
             <h2 id="work-title">
               <span class="label">Published work</span>
-              <span class="label muted">The Arbiter, 2026</span>
+              <span class="label muted" id="work-publication">The Arbiter, 2026</span>
             </h2>
             <div class="filters" role="group" aria-label="Filter stories by section">
               <button type="button" data-filter="all" aria-pressed="true">
@@ -396,17 +400,27 @@
           </ol>
         </section>
 
+        <section class="section" id="documents" aria-labelledby="documents-title" hidden>
+          <div class="section-head">
+            <h2 id="documents-title">
+              <span class="label">Documents</span>
+              <span class="label muted" id="documents-count-label"></span>
+            </h2>
+          </div>
+          <ul class="documents-list" id="documents-list"></ul>
+        </section>
+
         <section class="section" id="about" aria-labelledby="about-title">
           <div class="section-head">
             <h2 id="about-title"><span class="label">About</span></h2>
           </div>
           <div class="about">
             <figure class="portrait">
-              <img src="assets/jack-mcelwee.jpg" alt="Portrait of Jack McElwee" width="768" height="768" />
-              <figcaption class="label muted">Jack McElwee</figcaption>
+              <img id="about-portrait" src="assets/jack-mcelwee.jpg" alt="Portrait of Jack McElwee" width="768" height="768" />
+              <figcaption class="label muted" id="about-portrait-caption">Jack McElwee</figcaption>
             </figure>
             <div>
-              <div class="bio">
+              <div class="bio" id="about-bio">
                 <p>
                   Jack McElwee is a news reporter for The Arbiter, Boise State University's
                   independent student newspaper.
@@ -424,7 +438,7 @@
                   inside the Communication Building, built in 1942.
                 </p>
               </div>
-              <dl class="facts">
+              <dl class="facts" id="about-facts">
                 <div><dt>Role</dt><dd>News Reporter</dd></div>
                 <div>
                   <dt>Publication</dt>
@@ -444,23 +458,16 @@
               </dl>
             </div>
           </div>
-
-          <fieldset class="theme-picker" id="theme-picker" hidden>
-            <legend class="label">Site theme</legend>
-            <p class="theme-note">
-              Pick a look for this site. Your choice is saved in this browser and used on every page.
-            </p>
-            <div class="theme-options"></div>
-            <p class="theme-warn" role="status" hidden></p>
-          </fieldset>
         </section>
 
         <footer class="foot">
-          <p>© 2026 Jack McElwee</p>
-          <p>Stories first published by The Arbiter. Photos belong to the photographers credited.</p>
+          <p id="footer-copy">© 2026 Jack McElwee</p>
+          <p id="footer-note">Stories first published by The Arbiter. Photos belong to the photographers credited.</p>
+          <p><a class="foot-manage" href="manage/">Manage</a></p>
         </footer>
       </main>
     </div>
     <script src="assets/site.js"></script>
+    <script src="assets/portfolio.js"></script>
   </body>
 </html>

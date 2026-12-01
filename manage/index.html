@@ -1,0 +1,344 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Manage · Jack McElwee</title>
+    <meta name="description" content="Owner management portal for Jack McElwee." />
+    <meta name="theme-color" content="#f6f6f4" />
+    <meta name="portfolio-api" content="https://portfolio.mrodhansen.com" />
+    <meta name="portfolio-slug" content="jack-mcelwee" />
+
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23111'/%3E%3Ctext x='16' y='21' font-family='monospace' font-size='13' font-weight='700' fill='%23fff' text-anchor='middle'%3EJM%3C/text%3E%3C/svg%3E" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="preconnect" href="https://i0.wp.com" />
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&amp;family=IBM+Plex+Sans:wght@400;500;600;700&amp;family=IBM+Plex+Serif:ital,wght@0,400;0,600;1,400&amp;display=swap" rel="stylesheet" />
+    <link href="../assets/site.css" rel="stylesheet" />
+    <link href="../assets/themes.css" rel="stylesheet" />
+    <script src="../assets/theme.js"></script>
+  </head>
+  <body>
+    <a class="skip" href="#manage">Skip to content</a>
+    <div class="frame">
+      <aside class="rail">
+        <a class="mark" href="../#top">Jack McElwee</a>
+        <nav class="nav" aria-label="Sections">
+          <a href="../#top">Overview</a>
+          <a href="../#work">Work <span class="n" id="nav-work-count">13</span></a>
+          <a href="../#documents" id="nav-documents" hidden>Documents <span class="n" id="nav-documents-count">0</span></a>
+          <a href="../#about">About</a>
+          <a class="out" href="https://www.arbiteronline.com/author/jackmcelwee/" target="_blank" rel="noopener"
+            >Arbiter <span class="n" aria-hidden="true">↗</span></a
+          >
+        </nav>
+        <p class="rail-foot">
+          <strong id="rail-role">News Reporter</strong>
+          <span id="rail-publication">The Arbiter · Boise State</span>
+          <a class="rail-manage" href="../manage/">Manage</a>
+        </p>
+      </aside>
+
+      <main class="main manage-main" id="manage">
+        <div id="checking-view">
+          <p class="label muted">Portfolio management</p>
+          <p class="status-banner">Checking session…</p>
+        </div>
+
+        <section id="login-view" hidden>
+          <p class="label muted">Owner access</p>
+          <h1 class="manage-title">Sign in</h1>
+          <p class="lede">Sign in with your portfolio account to edit info, pick a theme, and publish articles or documents.</p>
+          <div class="login-card">
+            <p class="status-banner" id="login-status" hidden></p>
+            <form class="manage-form" id="login-form">
+              <div class="field">
+                <label for="login-username">Username</label>
+                <input id="login-username" type="text" autocomplete="username" required />
+              </div>
+              <div class="field">
+                <label for="login-password">Password</label>
+                <input id="login-password" type="password" autocomplete="current-password" required />
+              </div>
+              <div class="form-actions">
+                <button class="btn btn-solid" id="login-submit-btn" type="submit">Sign in</button>
+                <a class="btn" href="../">Back to site</a>
+              </div>
+            </form>
+          </div>
+        </section>
+
+        <section id="manage-view" hidden>
+          <div class="manage-bar">
+            <div>
+              <p class="label muted">Portfolio management</p>
+              <p class="manage-user" id="signed-in-user"></p>
+            </div>
+            <div class="manage-bar-actions">
+              <a class="btn" href="../">View portfolio ↗</a>
+              <button class="btn" id="logout-btn" type="button">Sign out</button>
+            </div>
+          </div>
+
+          <div class="manage-tabs" role="tablist" aria-label="Management sections">
+            <button type="button" data-manage-tab="articles" aria-pressed="true">Articles</button>
+            <button type="button" data-manage-tab="documents" aria-pressed="false">Documents</button>
+            <button type="button" data-manage-tab="profile" aria-pressed="false">Personal Info</button>
+            <button type="button" data-manage-tab="theme" aria-pressed="false">Theme &amp; Account</button>
+          </div>
+
+          <!-- Articles Panel -->
+          <div data-manage-panel="articles">
+            <div class="manage-card">
+              <h3 id="article-form-heading">New article</h3>
+              <p class="status-banner" id="article-status" hidden></p>
+              <form class="manage-form" id="article-form">
+                <div class="field">
+                  <label for="art-import-file">Import text from Word or Markdown (.docx, .txt, .md)</label>
+                  <input id="art-import-file" type="file" accept=".docx,.txt,.md" />
+                </div>
+                <div class="field">
+                  <label for="art-title">Headline</label>
+                  <input id="art-title" type="text" required />
+                </div>
+                <div class="form-grid-2">
+                  <div class="field">
+                    <label for="art-section">Section</label>
+                    <select id="art-section"></select>
+                  </div>
+                  <div class="field">
+                    <label for="art-date">Published date</label>
+                    <input id="art-date" type="date" required />
+                  </div>
+                </div>
+                <div class="form-grid-2">
+                  <div class="field">
+                    <label for="art-authors">Authors (comma-separated)</label>
+                    <input id="art-authors" type="text" />
+                  </div>
+                  <div class="field">
+                    <label for="art-slug">URL slug (optional)</label>
+                    <input id="art-slug" type="text" placeholder="auto-generated-from-title" />
+                  </div>
+                </div>
+                <div class="field">
+                  <label for="art-dek">Summary / Dek</label>
+                  <input id="art-dek" type="text" />
+                </div>
+                <div class="form-grid-2">
+                  <div class="field">
+                    <label for="art-source-url">Original link (optional)</label>
+                    <input id="art-source-url" type="url" placeholder="https://..." />
+                  </div>
+                  <div class="field">
+                    <label for="art-source-label">Publication name (optional)</label>
+                    <input id="art-source-label" type="text" placeholder="The Arbiter" />
+                  </div>
+                </div>
+                <div class="field">
+                  <label for="art-image-file">Cover photo (upload image)</label>
+                  <div class="field-row">
+                    <input id="art-image-file" type="file" accept="image/jpeg,image/png,image/webp,image/gif" />
+                    <span class="muted" id="art-image-status">No uploaded cover image</span>
+                    <button class="btn" id="art-clear-image-btn" type="button" hidden>Remove uploaded photo</button>
+                  </div>
+                </div>
+                <div class="form-grid-2">
+                  <div class="field">
+                    <label for="art-ext-image">Or external photo URL</label>
+                    <input id="art-ext-image" type="url" placeholder="https://..." />
+                  </div>
+                  <div class="field">
+                    <label for="art-image-credit">Photo credit</label>
+                    <input id="art-image-credit" type="text" placeholder="Photo: Name / Publication" />
+                  </div>
+                </div>
+                <div class="field">
+                  <label for="art-image-alt">Photo alt text</label>
+                  <input id="art-image-alt" type="text" />
+                </div>
+                <div class="field">
+                  <label for="art-attach-file">Optional downloadable file attachment (PDF, .docx, .txt)</label>
+                  <div class="field-row">
+                    <input id="art-attach-file" type="file" accept=".pdf,.docx,.txt,.md,.csv,image/jpeg,image/png,image/webp" />
+                    <span class="muted" id="art-attach-status">No downloadable attachment</span>
+                    <button class="btn" id="art-clear-attach-btn" type="button" hidden>Remove attachment</button>
+                  </div>
+                </div>
+                <div class="field">
+                  <label for="art-paragraphs">Article body (separate paragraphs with a blank line)</label>
+                  <textarea class="textarea-lg" id="art-paragraphs" required></textarea>
+                  <span class="muted" id="art-word-counter">0 paragraphs · 0 words</span>
+                </div>
+                <div class="form-actions">
+                  <button class="btn btn-solid" id="art-submit-btn" type="submit">Publish article</button>
+                  <button class="btn" id="art-cancel-btn" type="button" hidden>Cancel edit</button>
+                </div>
+              </form>
+            </div>
+
+            <div class="manage-card">
+              <h3>Published articles</h3>
+              <div class="manage-list" id="manage-articles-list"></div>
+            </div>
+          </div>
+
+          <!-- Documents Panel -->
+          <div data-manage-panel="documents" hidden>
+            <div class="manage-card">
+              <h3>Upload document</h3>
+              <p class="status-banner" id="doc-status" hidden></p>
+              <form class="manage-form" id="document-form">
+                <div class="field">
+                  <label for="doc-file">File (PDF, Word .docx, text, CSV, or image)</label>
+                  <input id="doc-file" type="file" accept=".pdf,.docx,.txt,.md,.csv,image/jpeg,image/png,image/webp" required />
+                </div>
+                <div class="form-grid-2">
+                  <div class="field">
+                    <label for="doc-title">Title</label>
+                    <input id="doc-title" type="text" placeholder="Resume 2026" />
+                  </div>
+                  <div class="field">
+                    <label for="doc-category">Category</label>
+                    <input id="doc-category" type="text" placeholder="Resume / Clip / Press Kit" />
+                  </div>
+                </div>
+                <div class="form-grid-2">
+                  <div class="field">
+                    <label for="doc-date">Date</label>
+                    <input id="doc-date" type="date" required />
+                  </div>
+                  <div class="field">
+                    <label for="doc-description">Short description (optional)</label>
+                    <input id="doc-description" type="text" />
+                  </div>
+                </div>
+                <div class="form-actions">
+                  <button class="btn btn-solid" id="doc-submit-btn" type="submit">Upload document</button>
+                </div>
+              </form>
+            </div>
+
+            <div class="manage-card">
+              <h3>Uploaded documents</h3>
+              <div class="manage-list" id="manage-documents-list"></div>
+            </div>
+          </div>
+
+          <!-- Personal Info Panel -->
+          <div data-manage-panel="profile" hidden>
+            <div class="manage-card">
+              <h3>Personal info</h3>
+              <p class="status-banner" id="profile-status" hidden></p>
+              <form class="manage-form" id="profile-form">
+                <div class="form-grid-2">
+                  <div class="field">
+                    <label for="prof-name">Full name</label>
+                    <input id="prof-name" type="text" required />
+                  </div>
+                  <div class="field">
+                    <label for="prof-role">Role</label>
+                    <input id="prof-role" type="text" required />
+                  </div>
+                </div>
+                <div class="field">
+                  <label for="prof-headline">Hero summary</label>
+                  <textarea class="textarea-sm" id="prof-headline"></textarea>
+                </div>
+                <div class="form-grid-2">
+                  <div class="field">
+                    <label for="prof-publication">Publication / subtitle</label>
+                    <input id="prof-publication" type="text" />
+                  </div>
+                  <div class="field">
+                    <label for="prof-sections">Sections (comma-separated)</label>
+                    <input id="prof-sections" type="text" />
+                  </div>
+                </div>
+                <div class="form-grid-2">
+                  <div class="field">
+                    <label for="prof-author-url">External profile URL</label>
+                    <input id="prof-author-url" type="url" placeholder="https://..." />
+                  </div>
+                  <div class="field">
+                    <label for="prof-author-label">External profile button text</label>
+                    <input id="prof-author-label" type="text" />
+                  </div>
+                </div>
+                <div class="field">
+                  <label for="prof-portrait-file">Portrait photo</label>
+                  <div class="field-row">
+                    <img class="portrait-thumb" id="prof-portrait-preview" alt="Portrait preview" hidden />
+                    <input id="prof-portrait-file" type="file" accept="image/jpeg,image/png,image/webp,image/gif" />
+                    <button class="btn" id="prof-clear-portrait-btn" type="button" hidden>Use default portrait</button>
+                  </div>
+                </div>
+                <div class="field">
+                  <label for="prof-bio">About bio paragraphs (separate with a blank line)</label>
+                  <textarea class="textarea-md" id="prof-bio"></textarea>
+                </div>
+                <div class="field">
+                  <label>About facts</label>
+                  <div id="facts-editor"></div>
+                  <div>
+                    <button class="btn" id="add-fact-btn" type="button">+ Add fact</button>
+                  </div>
+                </div>
+                <div class="field">
+                  <label for="prof-footer-note">Footer note</label>
+                  <input id="prof-footer-note" type="text" />
+                </div>
+                <div class="form-actions">
+                  <button class="btn btn-solid" id="prof-submit-btn" type="submit">Save personal info</button>
+                </div>
+              </form>
+            </div>
+          </div>
+
+          <!-- Theme & Account Panel -->
+          <div data-manage-panel="theme" hidden>
+            <div class="manage-card">
+              <h3>Site theme</h3>
+              <p class="theme-note theme-note-spaced">
+                Choose the look visitors see across your entire portfolio. Changes save immediately.
+              </p>
+              <p class="status-banner" id="theme-status" hidden></p>
+              <div class="theme-options" id="manage-theme-options"></div>
+            </div>
+
+            <div class="manage-card">
+              <h3>Change password</h3>
+              <p class="status-banner" id="password-status" hidden></p>
+              <form class="manage-form" id="password-form">
+                <div class="field">
+                  <label for="pw-current">Current password</label>
+                  <input id="pw-current" type="password" autocomplete="current-password" required />
+                </div>
+                <div class="form-grid-2">
+                  <div class="field">
+                    <label for="pw-next">New password (min 8 characters)</label>
+                    <input id="pw-next" type="password" autocomplete="new-password" minlength="8" required />
+                  </div>
+                  <div class="field">
+                    <label for="pw-confirm">Confirm new password</label>
+                    <input id="pw-confirm" type="password" autocomplete="new-password" minlength="8" required />
+                  </div>
+                </div>
+                <div class="form-actions">
+                  <button class="btn btn-solid" id="pw-submit-btn" type="submit">Update password</button>
+                </div>
+              </form>
+            </div>
+          </div>
+        </section>
+
+        <footer class="foot">
+          <p id="footer-copy">© 2026 Jack McElwee</p>
+          <p id="footer-note">Portfolio management</p>
+          <p><a class="foot-manage" href="../manage/">Manage</a></p>
+        </footer>
+      </main>
+    </div>
+    <script src="../assets/manage.js"></script>
+  </body>
+</html>

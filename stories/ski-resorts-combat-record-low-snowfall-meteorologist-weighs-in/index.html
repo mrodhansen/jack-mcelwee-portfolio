@@ -6,6 +6,8 @@
     <title>Ski resorts combat record-low snowfall, meteorologist weighs in · Jack McElwee</title>
     <meta name="description" content="Boise has just received 3% of its average snowfall amid a historic snow drought plaguing the West." />
     <meta name="theme-color" content="#f6f6f4" />
+    <meta name="portfolio-api" content="https://portfolio.mrodhansen.com" />
+    <meta name="portfolio-slug" content="jack-mcelwee" />
     <meta property="og:type" content="article" />
     <meta property="og:title" content="Ski resorts combat record-low snowfall, meteorologist weighs in" />
     <meta property="og:description" content="Boise has just received 3% of its average snowfall amid a historic snow drought plaguing the West." />
@@ -28,52 +30,55 @@
         <a class="mark" href="../../#top">Jack McElwee</a>
         <nav class="nav" aria-label="Sections">
           <a href="../../#top">Overview</a>
-          <a href="../../#work" aria-current="true">Work <span class="n">13</span></a>
+          <a href="../../#work" aria-current="true">Work <span class="n" id="nav-work-count">13</span></a>
+          <a href="../../#documents" id="nav-documents" hidden>Documents <span class="n" id="nav-documents-count">0</span></a>
           <a href="../../#about">About</a>
           <a class="out" href="https://www.arbiteronline.com/author/jackmcelwee/" target="_blank" rel="noopener"
             >Arbiter <span class="n" aria-hidden="true">↗</span></a
           >
         </nav>
         <p class="rail-foot">
-          <strong>News Reporter</strong>
-          The Arbiter · Boise State
+          <strong id="rail-role">News Reporter</strong>
+          <span id="rail-publication">The Arbiter · Boise State</span>
+          <a class="rail-manage" href="../../manage/">Manage</a>
         </p>
       </aside>
 
-      <main class="main main-story" id="story">
+      <main class="main main-story" id="story" data-portfolio-page="static-story" data-article-slug="ski-resorts-combat-record-low-snowfall-meteorologist-weighs-in">
         <div class="topbar">
           <a class="back" href="../../#work"><span aria-hidden="true">←</span> All stories</a>
-          <a class="source-bar" href="https://www.arbiteronline.com/2026/02/18/ski-resorts-combat-record-low-snowfall-meteorologist-weighs-in/" target="_blank" rel="noopener">
-            <span class="src-label">First published in The Arbiter · Feb. 18, 2026</span>
-            <span class="src-go">Read on The Arbiter <span aria-hidden="true">↗</span></span>
+          <a class="source-bar" id="story-source-bar" href="https://www.arbiteronline.com/2026/02/18/ski-resorts-combat-record-low-snowfall-meteorologist-weighs-in/" target="_blank" rel="noopener">
+            <span class="src-label" id="story-source-label">First published in The Arbiter · Feb. 18, 2026</span>
+            <span class="src-go" id="story-source-go">Read on The Arbiter <span aria-hidden="true">↗</span></span>
           </a>
         </div>
 
         <article>
           <header class="story-head">
             <p class="meta">
-              <span class="no">No. 01</span>
-              <span class="sec">News</span>
-              <time datetime="2026-02-18">Feb. 18, 2026</time>
-              <span class="words">689 words</span>
+              <span class="no" id="story-no">No. 01</span>
+              <span class="sec" id="story-sec">News</span>
+              <time id="story-date" datetime="2026-02-18">Feb. 18, 2026</time>
+              <span class="words" id="story-words">689 words</span>
             </p>
-            <h1>Ski resorts combat record-low snowfall, meteorologist weighs in</h1>
-            <p class="dek">Boise has just received 3% of its average snowfall amid a historic snow drought plaguing the West.</p>
-            <p class="byline">By <strong>Jack McElwee</strong> · The Arbiter</p>
+            <h1 id="story-title">Ski resorts combat record-low snowfall, meteorologist weighs in</h1>
+            <p class="dek" id="story-dek">Boise has just received 3% of its average snowfall amid a historic snow drought plaguing the West.</p>
+            <p class="byline" id="story-byline">By <strong>Jack McElwee</strong> · The Arbiter</p>
           </header>
 
-          <figure class="photo-figure">
-            <div class="photo">
+          <figure class="photo-figure" id="story-photo-figure">
+            <div class="photo" id="story-photo-wrap">
               <img
+                id="story-photo"
                 src="https://i0.wp.com/www.arbiteronline.com/wp-content/uploads/2026/02/Snow-Omar-Saucedo-ArbiterOnline.jpg?w=1600&amp;ssl=1"
                 alt="An Idaho ski area during the 2026 snow drought"
                 onerror="this.parentNode.classList.add('broken')"
               />
             </div>
-            <figcaption class="credit">Photo: Omar Saucedo</figcaption>
+            <figcaption class="credit" id="story-credit">Photo: Omar Saucedo</figcaption>
           </figure>
 
-          <div class="story-text">
+          <div class="story-text" id="story-text">
             <p>Boise has just received 3% of its average snowfall amid a historic snow drought plaguing the West.</p>
             <p>The City of Trees averages 21.6 inches of snowfall per year, according to the National Weather Service, with most snow falling in January and February. Since Nov. 1, 2025, Boise has received 0.7 inches of snow.</p>
             <p>“We’ve had a very, what we call a blocky pattern,” said Scott Dorval, Idaho News 6 Chief Meteorologist. “High pressure was dominating the West, and the pattern wouldn’t break. It typically would bring in lots of moisture into Idaho [and] a lot of that was heading up to Alaska.”</p>
@@ -96,6 +101,7 @@
             <p>“The worst case scenario would be a low snow pack and then a very wet spring,” said Dorval. “You’ll have a higher danger in the mountains, because of the low snowpack, and then when you have a wet spring, it grows all the grasses … Come July, everything dries out, and then you can get bigger range land fires too.”</p>
             <p>Boise is set to receive higher levels of precipitation over the next week.</p>
           </div>
+          <div class="story-attachment" id="story-attachment" hidden></div>
         </article>
 
         <nav class="pager" aria-label="More stories">
@@ -107,10 +113,12 @@
         </nav>
 
         <footer class="foot">
-          <p>© 2026 Jack McElwee</p>
-          <p>First published by The Arbiter. Photo: Omar Saucedo.</p>
+          <p id="footer-copy">© 2026 Jack McElwee</p>
+          <p id="footer-note">First published by The Arbiter. Photo: Omar Saucedo.</p>
+          <p><a class="foot-manage" href="../../manage/">Manage</a></p>
         </footer>
       </main>
     </div>
+    <script src="../../assets/portfolio.js"></script>
   </body>
 </html>

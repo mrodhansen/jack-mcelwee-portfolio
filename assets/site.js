@@ -9,42 +9,56 @@
     }
   }
 
-  var buttons = document.querySelectorAll('[data-filter]');
-  var stories = document.querySelectorAll('.story');
-  var status = document.getElementById('filter-status');
+  function applyFilter(filter) {
+    var filtersEl = document.querySelector('.filters');
+    if (!filtersEl) return;
+    var buttons = filtersEl.querySelectorAll('[data-filter]');
+    var stories = document.querySelectorAll('.story');
+    var status = document.getElementById('filter-status');
+    var shown = 0;
 
-  buttons.forEach(function (button) {
-    button.addEventListener('click', function () {
-      var filter = button.getAttribute('data-filter');
-      var shown = 0;
-      buttons.forEach(function (other) {
-        other.setAttribute('aria-pressed', String(other === button));
-      });
-      stories.forEach(function (story) {
-        var match = filter === 'all' || story.getAttribute('data-section') === filter;
-        story.hidden = !match;
-        if (match) shown += 1;
-      });
-      status.textContent = 'Showing ' + shown + ' stories';
+    buttons.forEach(function (other) {
+      other.setAttribute('aria-pressed', String(other.getAttribute('data-filter') === filter));
     });
-  });
+    stories.forEach(function (story) {
+      var match = filter === 'all' || story.getAttribute('data-section') === filter;
+      story.hidden = !match;
+      if (match) shown += 1;
+    });
+    if (status) status.textContent = 'Showing ' + shown + ' stories';
+  }
 
-  var links = {};
-  document.querySelectorAll('.nav a[href^="#"]').forEach(function (link) {
-    links[link.getAttribute('href').slice(1)] = link;
-  });
-  var ids = Object.keys(links);
-  var sections = ids.map(function (id) {
-    var section = document.getElementById(id);
-    if (!section) throw new Error('Nav link #' + id + ' has no matching section');
-    return section;
-  });
+  var filtersEl = document.querySelector('.filters');
+  if (filtersEl) {
+    filtersEl.addEventListener('click', function (ev) {
+      var button = ev.target.closest('[data-filter]');
+      if (!button) return;
+      applyFilter(button.getAttribute('data-filter') || 'all');
+    });
+  }
 
   function markCurrent() {
+    var links = {};
+    var ids = [];
+    document.querySelectorAll('.nav a[href^="#"]').forEach(function (link) {
+      var id = link.getAttribute('href').slice(1);
+      var section = document.getElementById(id);
+      if (section && !section.hidden) {
+        links[id] = link;
+        ids.push(id);
+      } else {
+        link.removeAttribute('aria-current');
+      }
+    });
+    if (ids.length === 0) return;
+
     var line = window.innerHeight * 0.35;
     var current = ids[0];
-    sections.forEach(function (section) {
-      if (section.getBoundingClientRect().top <= line) current = section.id;
+    ids.forEach(function (id) {
+      var section = document.getElementById(id);
+      if (section && section.getBoundingClientRect().top <= line) {
+        current = id;
+      }
     });
     var root = document.documentElement;
     if (window.innerHeight + window.scrollY >= root.scrollHeight - 2) {
@@ -71,4 +85,9 @@
   );
   window.addEventListener('resize', markCurrent);
   markCurrent();
+
+  window.PortfolioNav = {
+    refresh: markCurrent,
+    applyFilter: applyFilter,
+  };
 })();
