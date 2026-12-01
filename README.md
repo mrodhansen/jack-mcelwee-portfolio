@@ -10,18 +10,23 @@ Backend API: https://portfolio.mrodhansen.com (Go + SQLite container, sleeps aft
 The static site on GitHub Pages provides an immediate baseline and connects to `https://portfolio.mrodhansen.com/api/portfolios/jack-mcelwee` for live updates:
 
 - **`index.html`**, **`story/`**, and **`stories/<name>/`**: Public pages. They sync the owner's selected theme, personal info, published articles, and uploaded documents from the server.
-- **`manage/`**: Owner login and management page. Only after signing in with a portfolio-authorized account can the owner change the site theme, edit bio/personal info, upload standalone documents (PDF, Word, text, images), or publish/edit/delete articles (including importing `.docx`, `.txt`, or `.md` files).
+- **`manage/`**: Owner login and management page. Only after signing in with a portfolio-authorized account can the owner change the site theme, edit bio/personal info, upload standalone documents (PDF, Word, text, images), or publish/edit/delete articles (including importing `.docx`, `.txt`, or `.md` files). The page shows plain lists; previewing, writing and editing an article and uploading a document each open in a popup.
 
 | File | What it is |
 | --- | --- |
 | `content/stories.json` | Initial baseline stories (newest first) used by `build.py`. |
 | `build.py` | Generates `index.html`, `story/index.html`, `manage/index.html`, and `stories/<name>/index.html`. |
-| `assets/site.css` | Shared layout and component styles using theme CSS variables. |
+| `assets/site.css` | Shared layout and component styles using theme CSS variables. The management page's styles are the classes starting with `m-`. |
 | `assets/themes.css` | The seven looks (Index, Broadsheet, Night Desk, Gallery, Sagebrush, Wire, Capitol). |
 | `assets/theme.js` | Applies the cached theme before paint and exports theme utilities. |
 | `assets/site.js` | Section filters and sidebar highlight. |
-| `assets/portfolio.js` | Syncs public pages (`index.html`, `story/`, `stories/*/`) with the portfolio server. |
-| `assets/manage.js` | Handles owner sign-in, article publishing/importing, document uploads, personal info, and theme selection at `manage/`. |
+| `assets/portfolio.js` | Syncs public pages (`index.html`, `story/`, `stories/*/`) with the portfolio server. Also draws the article preview on `manage/`, so the preview matches the real story page. |
+| `assets/manage.js` | Owner sign-in and sign-out, requests to the portfolio server, and loading the portfolio at `manage/`. |
+| `assets/manage-content.js` | The article and document lists at `manage/`, and the popups for previewing, writing and editing articles and uploading documents. |
+| `assets/manage-profile.js` | The profile form and the settings tab (theme and password) at `manage/`. |
+| `assets/manage-ui.js` | The popup, confirmation and status-message helpers the three `manage` scripts share. |
+
+Pages link to the CSS and JS files with a short hash of each file's contents (`site.css?v=…`), so browsers pick up a changed file right away instead of using a cached copy. Run `python3 build.py` after changing anything in `assets/` to refresh those links.
 
 ## Connecting another GitHub Pages portfolio (e.g. `hailydanner.com`)
 

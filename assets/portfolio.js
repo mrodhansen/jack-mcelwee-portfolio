@@ -506,9 +506,10 @@
     }
   }
 
-  function renderArticleBody(container, article, portfolio, prefix) {
+  // Fills the story elements (ids starting with "story-") that are on the page. The story page and
+  // the article preview popup in /manage/ both use it, so the preview matches what visitors see.
+  function renderArticleBody(article, portfolio) {
     var nn = String(article.number).padStart(2, '0');
-    document.title = article.title + ' · ' + portfolio.name;
 
     var sourceBar = document.getElementById('story-source-bar');
     if (sourceBar) {
@@ -618,7 +619,8 @@
     var portfolio = data.portfolio;
     var article = data.article;
     applyPortfolioChrome(portfolio, data.totalArticles, null);
-    renderArticleBody(document.getElementById('story-article'), article, portfolio, '../');
+    document.title = article.title + ' · ' + portfolio.name;
+    renderArticleBody(article, portfolio);
 
     var statusEl = document.getElementById('story-status');
     if (statusEl) statusEl.hidden = true;
@@ -724,6 +726,17 @@
         });
     }
   }
+
+  // The management page (assets/manage.js) reuses these instead of keeping its own copies.
+  window.PortfolioRender = {
+    apiBase: apiBase,
+    slug: slug,
+    resolveApiUrl: resolveApiUrl,
+    apDate: apDate,
+    formatBytes: formatBytes,
+    renderParagraph: renderParagraph,
+    renderArticleBody: renderArticleBody,
+  };
 
   document.addEventListener('DOMContentLoaded', init);
 })();

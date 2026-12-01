@@ -71,6 +71,11 @@ img {
   max-width: 100%;
 }
 
+/* The hidden attribute always wins, even over a class or theme layout that sets display. */
+[hidden] {
+  display: none !important;
+}
+
 :focus-visible {
   outline: 2px solid var(--ink);
   outline-offset: 3px;
@@ -395,11 +400,6 @@ img {
   gap: 1.25rem;
   border-bottom: 1px solid var(--line);
   padding: 1.5rem 0;
-}
-
-/* !important so theme layouts that set display on .story cannot unhide it. */
-.story[hidden] {
-  display: none !important;
 }
 
 .story:has(a:focus-visible) {
@@ -849,6 +849,17 @@ img {
   color: var(--on-accent-muted);
 }
 
+/* "Loading story…" and "story not found" messages. */
+.status-banner {
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--accent);
+  border-radius: var(--radius);
+  background: var(--paper);
+  padding: 0.75rem 0.9rem;
+  font-size: 0.9rem;
+  margin-bottom: 1rem;
+}
+
 .story-head {
   padding: 2.5rem 0 0;
 }
@@ -1266,271 +1277,907 @@ img {
   padding: 1rem 1.15rem;
 }
 
-/* Management portal (/manage/) */
+/* Management portal (/manage/). Its own classes start with "m-". It keeps the site theme's
+   colours and fonts but draws soft hairlines instead of full-strength rules, so the lists and
+   forms stay calm in every theme. */
+:root {
+  --m-line: color-mix(in srgb, var(--ink) 14%, transparent);
+  --m-line-strong: color-mix(in srgb, var(--ink) 36%, transparent);
+  --m-fill: color-mix(in srgb, var(--ink) 6%, transparent);
+  --m-radius: min(var(--radius), 10px);
+  --m-danger: #b3261e;
+  --m-on-danger: #ffffff;
+}
+
+[data-theme='night'] {
+  --m-danger: #ff9a8f;
+  --m-on-danger: #2a0b08;
+}
+
+/* max-width, not width: on phones .main must keep the width that leaves room for the menu strip. */
 .manage-main {
-  width: min(56rem, 100%);
+  max-width: 52rem;
 }
 
-.login-card {
-  max-width: 26rem;
-  margin-top: 2rem;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--surface);
-  padding: 1.5rem;
-}
-
-.manage-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  border-bottom: 1px solid var(--line);
-  padding-bottom: 1rem;
-}
-
-.manage-bar-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.6rem;
-}
-
-.manage-tabs {
-  display: flex;
-  flex-wrap: wrap;
-  margin: 1.5rem 0;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--surface);
+/* The page behind an open popup does not scroll. */
+html:has(.m-dialog[open]) {
   overflow: hidden;
 }
 
-.manage-tabs button {
-  flex: 1 1 auto;
-  min-height: 2.6rem;
-  border: 0;
-  border-left: 1px solid var(--line);
-  background: transparent;
+.m-title {
+  margin: 0;
+  font-family: var(--display);
+  font-size: 1.75rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+
+.m-sub {
+  margin: 0.3rem 0 0;
   color: var(--muted);
+  font-size: 0.95rem;
+}
+
+.m-hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.85rem;
+  line-height: 1.45;
+}
+
+.m-hint-split {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 1rem;
+}
+
+/* Buttons */
+.m-btn {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  min-height: 2.5rem;
+  border: 1px solid var(--m-line-strong);
+  border-radius: var(--m-radius);
+  background: var(--surface);
+  color: var(--ink);
   cursor: pointer;
   padding: 0 1rem;
   font: inherit;
-  font-size: 0.72rem;
+  font-size: 0.9rem;
   font-weight: 600;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+  line-height: 1.2;
+  text-decoration: none;
+  white-space: nowrap;
 }
 
-.manage-tabs button:first-child {
-  border-left: 0;
+.m-btn:hover {
+  border-color: var(--ink);
 }
 
-.manage-tabs button:hover {
-  color: var(--ink);
+.m-btn:disabled {
+  opacity: 0.55;
+  pointer-events: none;
 }
 
-.manage-tabs button[aria-pressed='true'] {
+/* A button-styled label around a file input: show the keyboard focus that is on the input inside. */
+.m-btn:has(input:focus-visible) {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+}
+
+.m-btn-primary {
+  border-color: var(--accent);
   background: var(--accent);
   color: var(--on-accent);
 }
 
-.manage-card {
-  margin-bottom: 2rem;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--surface);
-  padding: 1.4rem;
+.m-btn-primary:hover {
+  border-color: var(--accent-hover);
+  background: var(--accent-hover);
 }
 
-.manage-card h3 {
-  margin: 0 0 1rem;
-  font-family: var(--display);
-  font-size: 1.35rem;
-  font-weight: 600;
+.m-btn-danger {
+  border-color: var(--m-danger);
+  background: var(--m-danger);
+  color: var(--m-on-danger);
 }
 
-.manage-form {
-  display: grid;
-  gap: 1rem;
+.m-btn-danger:hover {
+  border-color: var(--m-danger);
+  filter: brightness(0.92);
 }
 
-.form-grid-2 {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 1rem;
+.m-btn-quiet {
+  border-color: transparent;
+  background: transparent;
+  color: var(--ink-soft);
+  padding: 0 0.75rem;
 }
 
-.field {
-  display: flex;
-  flex-direction: column;
-  gap: 0.35rem;
-}
-
-.field label {
-  color: var(--muted);
-  font-size: 0.68rem;
-  font-weight: 600;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-}
-
-.field input[type='text'],
-.field input[type='password'],
-.field input[type='url'],
-.field input[type='date'],
-.field select,
-.field textarea {
-  width: 100%;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--paper);
+.m-btn-quiet:hover {
+  border-color: transparent;
+  background: var(--m-fill);
   color: var(--ink);
-  padding: 0.6rem 0.75rem;
-  font: inherit;
-  font-size: 0.95rem;
 }
 
-.field textarea {
-  min-height: 7rem;
-  resize: vertical;
-  line-height: 1.55;
+.m-btn-quiet.m-btn-delete:hover {
+  color: var(--m-danger);
 }
 
-.field-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.6rem 1rem;
+.m-btn-sm {
+  min-height: 2.1rem;
+  padding: 0 0.7rem;
+  font-size: 0.85rem;
 }
 
-.form-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.75rem;
-  margin-top: 0.25rem;
-}
-
-.status-banner {
-  border: 1px solid var(--line);
-  border-left: 4px solid var(--accent);
-  border-radius: var(--radius);
-  background: var(--paper);
-  padding: 0.75rem 0.9rem;
-  font-size: 0.9rem;
-  margin-bottom: 1rem;
-}
-
-.status-banner.is-error {
-  border-left-color: #b91c1c;
-}
-
-.manage-list {
+.m-icon-btn {
   display: grid;
-  gap: 0.75rem;
+  flex: none;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border: 0;
+  border-radius: var(--m-radius);
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  padding: 0;
+  font: inherit;
+  font-size: 1.5rem;
+  line-height: 1;
 }
 
-.manage-item {
+.m-icon-btn:hover {
+  background: var(--m-fill);
+  color: var(--ink);
+}
+
+.m-button-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.m-button-row-end {
+  justify-content: flex-end;
+}
+
+/* Forms */
+.m-form {
+  display: grid;
+  gap: 1.25rem;
+}
+
+.m-field {
+  display: grid;
+  gap: 0.4rem;
+  min-width: 0;
+}
+
+.m-label {
+  font-size: 0.9rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.m-optional {
+  margin-left: 0.3rem;
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 400;
+}
+
+.m-label-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 0.75rem 1.25rem;
-  border-bottom: 1px solid var(--line);
-  padding: 0.85rem 0;
+  gap: 0.25rem 1rem;
 }
 
-.manage-item:last-child {
-  border-bottom: 0;
-  padding-bottom: 0;
-}
-
-.manage-item-info {
-  flex: 1 1 18rem;
-  min-width: 0;
-}
-
-.manage-item-info h4 {
-  margin: 0.25rem 0 0;
-  font-size: 1.05rem;
-  font-weight: 600;
-}
-
-.manage-item-info p.muted {
-  margin: 0.25rem 0 0;
-  font-size: 0.85rem;
-}
-
-.manage-item-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-}
-
-.btn {
-  cursor: pointer;
-}
-
-.btn-danger:hover {
-  border-color: #b91c1c;
-  background: #b91c1c;
-  color: #ffffff;
-}
-
-.fact-edit-row {
-  display: grid;
-  grid-template-columns: 1fr 1.2fr 1.2fr auto;
-  gap: 0.5rem;
-  margin-bottom: 0.6rem;
-}
-
-.fact-edit-row input {
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
+.m-input {
+  width: 100%;
+  min-height: 2.75rem;
+  border: 1px solid var(--m-line-strong);
+  border-radius: var(--m-radius);
   background: var(--paper);
   color: var(--ink);
-  padding: 0.5rem 0.65rem;
+  padding: 0.6rem 0.8rem;
   font: inherit;
-  font-size: 0.9rem;
+  font-size: 1rem;
+  line-height: 1.4;
 }
 
-.portrait-thumb {
-  width: 6rem;
-  height: 6rem;
-  object-fit: cover;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
+textarea.m-input {
+  display: block;
+  resize: vertical;
+  line-height: 1.55;
 }
 
-.manage-title {
-  margin: 0.5rem 0 0;
-}
-
-.manage-user {
-  margin: 0.35rem 0 0;
-  font-weight: 600;
-}
-
-.theme-note-spaced {
-  margin-bottom: 1rem;
-}
-
-.field .textarea-sm {
-  min-height: 4.5rem;
-}
-
-.field .textarea-md {
-  min-height: 10rem;
-}
-
-.field .textarea-lg {
+.m-input-body {
   min-height: 14rem;
 }
 
-@media (max-width: 767px) {
-  .form-grid-2,
-  .fact-edit-row {
+.m-input::placeholder {
+  color: var(--muted);
+  opacity: 0.75;
+}
+
+.m-input:focus-visible {
+  border-color: var(--ink);
+  outline: 3px solid var(--m-line-strong);
+  outline-offset: 0;
+}
+
+.m-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.25rem 1rem;
+  align-items: start;
+}
+
+.m-field-narrow {
+  max-width: calc(50% - 0.5rem);
+}
+
+.m-field-error,
+.m-form-error {
+  margin: 0;
+  color: var(--m-danger);
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.m-alert {
+  margin: 0;
+  border-left: 3px solid var(--accent);
+  border-radius: var(--m-radius);
+  background: var(--m-fill);
+  padding: 0.7rem 0.9rem;
+  font-size: 0.9rem;
+  line-height: 1.45;
+}
+
+.m-alert.is-error {
+  border-left-color: var(--m-danger);
+  background: color-mix(in srgb, var(--m-danger) 9%, transparent);
+}
+
+.m-alert-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  margin-top: 1.25rem;
+}
+
+/* File pickers: a dashed area that also accepts a dragged file. The real input is inside it. */
+.m-drop {
+  display: grid;
+  justify-items: center;
+  gap: 0.2rem;
+  border: 1px dashed var(--m-line-strong);
+  border-radius: var(--m-radius);
+  background: var(--paper);
+  cursor: pointer;
+  padding: 1.25rem 1rem;
+  text-align: center;
+}
+
+.m-drop:hover,
+.m-drop.is-dragover {
+  border-color: var(--ink);
+  border-style: solid;
+}
+
+.m-drop:has(input:focus-visible) {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+}
+
+.m-drop-main {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  font-size: 0.95rem;
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+}
+
+.m-drop.has-file .m-drop-main {
+  text-decoration: none;
+}
+
+.m-drop-hint {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.m-photo,
+.m-portrait {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.m-photo-img,
+.m-portrait-img {
+  flex: none;
+  border-radius: var(--m-radius);
+  background: var(--surface-2);
+  object-fit: cover;
+}
+
+.m-photo-img {
+  width: 10rem;
+  aspect-ratio: 3 / 2;
+}
+
+.m-portrait-img {
+  width: 5.5rem;
+  height: 5.5rem;
+}
+
+.m-photo.is-busy .m-photo-img {
+  opacity: 0.45;
+}
+
+.m-photo-side,
+.m-portrait-side {
+  display: grid;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.m-attach-name {
+  color: var(--muted);
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+
+.m-attach-name.has-file {
+  color: var(--ink);
+  font-weight: 500;
+}
+
+/* "More options" in the article popup */
+.m-more {
+  border-top: 1px solid var(--m-line);
+  padding-top: 1.1rem;
+}
+
+.m-more > summary {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  width: fit-content;
+  cursor: pointer;
+  font-size: 0.95rem;
+  font-weight: 600;
+  list-style: none;
+}
+
+.m-more > summary::-webkit-details-marker {
+  display: none;
+}
+
+.m-more > summary::before {
+  content: '';
+  width: 0.42rem;
+  height: 0.42rem;
+  margin-left: 0.15rem;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(-45deg);
+}
+
+.m-more[open] > summary::before {
+  transform: translateY(-0.12rem) rotate(45deg);
+}
+
+.m-more-body {
+  padding-top: 1.25rem;
+}
+
+/* Page header, tabs and lists */
+.m-gate {
+  display: grid;
+  justify-items: start;
+  gap: 1rem;
+  padding: 1.5rem 0;
+  color: var(--muted);
+}
+
+.m-gate p {
+  margin: 0;
+}
+
+.m-login {
+  max-width: 23rem;
+  margin: 2rem auto 0;
+}
+
+.m-login .m-form {
+  margin-top: 1.75rem;
+}
+
+.m-login .m-btn {
+  min-height: 2.75rem;
+}
+
+.m-login-back {
+  margin: 1.5rem 0 0;
+  font-size: 0.9rem;
+}
+
+.m-login-back a {
+  color: var(--muted);
+  text-decoration: none;
+}
+
+.m-login-back a:hover {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+}
+
+.m-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+}
+
+/* Quiet buttons have invisible padding; pull them out so their text lines up with the edges. */
+.m-head-actions {
+  display: flex;
+  gap: 0.25rem;
+  margin: 0 -0.75rem;
+}
+
+.m-tabs {
+  display: flex;
+  gap: 1.75rem;
+  margin: 1.75rem 0 1.5rem;
+  overflow-x: auto;
+  box-shadow: inset 0 -1px 0 var(--m-line);
+  scrollbar-width: none;
+}
+
+.m-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.m-tabs button {
+  flex: none;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+  padding: 0.65rem 0;
+  font: inherit;
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+.m-tabs button:hover {
+  color: var(--ink);
+}
+
+.m-tabs button[aria-selected='true'] {
+  border-bottom-color: var(--accent);
+  color: var(--ink);
+}
+
+.m-tabs button:focus-visible {
+  outline-offset: -2px;
+}
+
+.m-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1rem;
+  margin-bottom: 1rem;
+}
+
+.m-count {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.95rem;
+}
+
+.m-list {
+  margin: 0;
+  border: 1px solid var(--m-line);
+  border-radius: var(--m-radius);
+  background: var(--surface);
+  padding: 0;
+  list-style: none;
+}
+
+.m-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  border-top: 1px solid var(--m-line);
+  padding: 0.9rem 1.1rem;
+}
+
+.m-row:first-child {
+  border-top: 0;
+}
+
+.m-row-main {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.m-row-title {
+  display: block;
+  max-width: 100%;
+  margin: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  padding: 0;
+  font: inherit;
+  font-size: 1.02rem;
+  font-weight: 600;
+  line-height: 1.35;
+  text-align: left;
+}
+
+button.m-row-title {
+  cursor: pointer;
+}
+
+button.m-row-title:hover {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.18em;
+}
+
+.m-row-meta {
+  margin: 0.2rem 0 0;
+  color: var(--muted);
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+}
+
+.m-row-actions {
+  display: flex;
+  flex: none;
+  gap: 0.1rem;
+  margin-right: -0.4rem;
+}
+
+.m-empty {
+  padding: 2.5rem 1.25rem;
+  color: var(--muted);
+  text-align: center;
+}
+
+/* Profile and settings */
+.m-panel {
+  border: 1px solid var(--m-line);
+  border-radius: var(--m-radius);
+  background: var(--surface);
+  padding: 1.5rem;
+}
+
+.m-panel + .m-panel {
+  margin-top: 1.5rem;
+}
+
+.m-group {
+  display: grid;
+  gap: 1.25rem;
+}
+
+.m-group + .m-group {
+  border-top: 1px solid var(--m-line);
+  padding-top: 1.5rem;
+}
+
+.m-group-title {
+  margin: 0;
+  font-family: var(--display);
+  font-size: 1.15rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.m-group-title + .m-hint {
+  margin-top: 0.3rem;
+}
+
+.m-facts {
+  display: grid;
+  gap: 0.6rem;
+}
+
+.m-facts:empty {
+  display: none;
+}
+
+.m-fact {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) minmax(0, 1.2fr) auto;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+/* Stays at the bottom of the window while the profile form is on screen. */
+.m-savebar {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.5rem 1rem;
+  margin: 0 -1.5rem -1.5rem;
+  border-top: 1px solid var(--m-line);
+  border-radius: 0 0 var(--m-radius) var(--m-radius);
+  background: var(--surface);
+  padding: 0.9rem 1.5rem;
+}
+
+.m-savebar .m-form-error {
+  flex: 1 1 14rem;
+}
+
+.m-savebar-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.m-theme-options {
+  margin-top: 0;
+}
+
+.m-theme-options .theme-option {
+  border-radius: var(--m-radius);
+}
+
+.m-theme-options .theme-option:not(:has(input:checked)) {
+  border-color: var(--m-line-strong);
+}
+
+/* Popups */
+.m-dialog {
+  width: min(46rem, calc(100vw - 2rem));
+  max-width: none;
+  max-height: calc(100vh - 2rem);
+  max-height: calc(100dvh - 2rem);
+  overflow: hidden;
+  border: 1px solid var(--m-line);
+  border-radius: var(--m-radius);
+  background: var(--surface);
+  color: var(--ink);
+  padding: 0;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.28);
+}
+
+.m-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.m-dialog::backdrop {
+  background: rgba(10, 10, 10, 0.5);
+}
+
+.m-dialog-narrow {
+  width: min(34rem, calc(100vw - 2rem));
+}
+
+.m-dialog-confirm {
+  width: min(26rem, calc(100vw - 2rem));
+}
+
+.m-dialog-form {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  margin: 0;
+}
+
+.m-dialog-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  border-bottom: 1px solid var(--m-line);
+  padding: 0.85rem 1rem 0.85rem 1.5rem;
+}
+
+.m-dialog-title {
+  margin: 0;
+  font-family: var(--display);
+  font-size: 1.2rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.m-dialog-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 1.5rem;
+}
+
+.m-dialog-foot {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.6rem;
+  border-top: 1px solid var(--m-line);
+  padding: 0.9rem 1.5rem;
+}
+
+.m-dialog-foot .m-form-error {
+  flex: 1 1 14rem;
+}
+
+.m-foot-start {
+  margin-right: auto;
+  margin-left: -0.75rem;
+}
+
+.m-confirm {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1.5rem;
+}
+
+.m-confirm-message {
+  margin: 0;
+  color: var(--ink-soft);
+  line-height: 1.5;
+}
+
+.m-confirm .m-button-row {
+  margin-top: 0.5rem;
+}
+
+/* The article preview reuses the story page's own styles, a little smaller to suit the popup. */
+.m-preview .source-bar {
+  margin-bottom: 1.75rem;
+}
+
+.m-preview .story-head {
+  padding-top: 0;
+}
+
+.m-dialog .m-preview .story-head h1 {
+  font-size: clamp(1.6rem, 4.2vw, 2.3rem);
+}
+
+.m-dialog .m-preview .story-head .dek,
+.m-dialog .m-preview .story-text p {
+  font-size: 1.05rem;
+}
+
+.m-toasts {
+  position: fixed;
+  bottom: 1.25rem;
+  left: 50%;
+  z-index: 30;
+  display: grid;
+  justify-items: center;
+  gap: 0.5rem;
+  width: max-content;
+  max-width: calc(100vw - 2rem);
+  pointer-events: none;
+  transform: translateX(-50%);
+}
+
+.m-toast {
+  margin: 0;
+  border-radius: var(--m-radius);
+  background: var(--ink);
+  color: var(--paper);
+  padding: 0.65rem 1rem;
+  font-size: 0.9rem;
+  font-weight: 500;
+  line-height: 1.4;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22);
+}
+
+@media (max-width: 640px) {
+  .m-grid-2,
+  .m-fact {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .m-field-narrow {
+    max-width: none;
+  }
+
+  .m-fact {
+    grid-template-columns: minmax(0, 1fr) auto;
+    border-bottom: 1px solid var(--m-line);
+    padding-bottom: 0.9rem;
+  }
+
+  .m-fact .m-input {
+    grid-column: 1;
+  }
+
+  .m-fact .m-icon-btn {
+    grid-row: 1;
+    grid-column: 2;
+  }
+
+  .m-tabs {
+    gap: 1.25rem;
+  }
+
+  .m-row {
+    flex-wrap: wrap;
+  }
+
+  .m-row-main {
+    flex-basis: 100%;
+  }
+
+  .m-row-actions {
+    margin: 0 0 -0.35rem -0.7rem;
+  }
+
+  .m-photo {
+    flex-wrap: wrap;
+  }
+
+  .m-panel {
+    padding: 1.1rem;
+  }
+
+  .m-savebar {
+    margin: 0 -1.1rem -1.1rem;
+    padding: 0.8rem 1.1rem;
+  }
+
+  /* Popups fill the phone screen, except the small confirmation one. */
+  .m-dialog:not(.m-dialog-confirm) {
+    width: 100vw;
+    height: 100vh;
+    height: 100dvh;
+    max-height: none;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+  }
+
+  .m-dialog-head {
+    padding-left: 1.1rem;
+  }
+
+  .m-dialog-body {
+    padding: 1.1rem;
+  }
+
+  .m-dialog-foot {
+    padding: 0.8rem 1.1rem max(0.8rem, env(safe-area-inset-bottom, 0px));
   }
 }

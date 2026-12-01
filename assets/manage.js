@@ -1,14 +1,20 @@
+// Owner management page, part 1 of 3: signing in and out, talking to the server, the tabs, and
+// loading the portfolio. The article and document lists and popups are in manage-content.js; the
+// profile and settings forms are in manage-profile.js. Popups and toasts come from manage-ui.js.
 (function () {
   'use strict';
 
-  function getMeta(name) {
-    var el = document.querySelector('meta[name="' + name + '"]');
-    return el ? (el.getAttribute('content') || '').trim() : '';
-  }
+  var ui = window.ManageUI;
+  var site = window.PortfolioRender;
+  var themes = window.PortfolioTheme;
+  var el = ui.el;
 
-  var apiBase = getMeta('portfolio-api').replace(/\/+$/, '');
-  var slug = getMeta('portfolio-slug');
-  var TOKEN_KEY = 'portfolio:token:' + slug;
+  var apiRoot = site.apiBase + '/api/portfolios/' + encodeURIComponent(site.slug);
+  var TOKEN_KEY = 'portfolio:token:' + site.slug;
+  var TABS = ['articles', 'documents', 'profile', 'settings'];
+  var SIGNED_OUT = 401;
+  // What the proxy answers while the server, which sleeps when idle, is still starting.
+  var STARTING_UP = [502, 503, 504];
 
   var state = {
     token: null,
@@ -16,924 +22,391 @@
     portfolio: null,
     articles: [],
     documents: [],
-    editingArticleId: null,
-    articleImageFileId: null,
-    articleAttachmentFileId: null,
-    articleAttachmentName: '',
-    portraitFileId: null,
-    facts: [],
-    activeTab: 'articles',
+    // Id of the popup to put back after signing in again, when the sign-in ran out mid-edit.
+    reopenAfterSignIn: null,
+    retry: null,
   };
 
-  function resolveApiUrl(url) {
-    if (!url) return '';
-    if (/^https?:\/\//i.test(url)) return url;
-    if (url.charAt(0) === '/') return apiBase + url;
-    return apiBase + '/' + url;
+  // --- Talking to the server ---
+
+  function apiError(message, status) {
+    var err = new Error(message);
+    err.status = status;
+    return err;
   }
 
-  function readToken() {
+  // Sends a request and returns the parsed reply (null for an empty one).
+  // options: method, json (object sent as JSON), form (FormData), keepSession.
+  // A 401 reply means the sign-in is no longer valid, so the owner goes back to the sign-in form.
+  // keepSession turns that off for requests where 401 means something else, such as a wrong password.
+  async function apiRequest(path, options) {
+    var opts = options || {};
+    var headers = {};
+    if (opts.json !== undefined) headers['Content-Type'] = 'application/json';
+    if (state.token) headers.Authorization = 'Bearer ' + state.token;
+
+    var response;
+    try {
+      response = await fetch(apiRoot + path, {
+        method: opts.method || 'GET',
+        headers: headers,
+        body: opts.json !== undefined ? JSON.stringify(opts.json) : opts.form,
+        cache: 'no-store',
+      });
+    } catch (err) {
+      throw apiError('Could not reach the server. Check your connection and try again.', 0);
+    }
+    if (response.status === 204) return null;
+
+    var data = null;
+    try {
+      data = JSON.parse(await response.text());
+    } catch (err) {
+      // Not JSON: an error page from the proxy, for example. Handled below by status.
+      data = null;
+    }
+
+    if (!response.ok) {
+      if (response.status === SIGNED_OUT && !opts.keepSession) handleSessionEnded();
+      if (data && data.error) throw apiError(data.error, response.status);
+      if (STARTING_UP.indexOf(response.status) !== -1) {
+        throw apiError('The server is still starting up. Try again in a moment.', response.status);
+      }
+      throw apiError('The server answered with an error (' + response.status + ').', response.status);
+    }
+    if (data === null) throw apiError('The server sent a reply this page could not read.', response.status);
+    return data;
+  }
+
+  function fileUrl(fileId) {
+    return apiRoot + '/files/' + encodeURIComponent(fileId);
+  }
+
+  async function uploadFile(kind, file) {
+    var form = new FormData();
+    form.append('kind', kind);
+    form.append('file', file);
+    var reply = await apiRequest('/files', { method: 'POST', form: form });
+    return reply.file;
+  }
+
+  // --- Small helpers ---
+
+  function todayISO() {
+    var now = new Date();
+    var month = String(now.getMonth() + 1).padStart(2, '0');
+    var day = String(now.getDate()).padStart(2, '0');
+    return now.getFullYear() + '-' + month + '-' + day;
+  }
+
+  function plural(count, one, many) {
+    return count + ' ' + (count === 1 ? one : many);
+  }
+
+  function trimmed(text) {
+    return text.trim();
+  }
+
+  function splitNames(text) {
+    return text.split(',').map(trimmed).filter(Boolean);
+  }
+
+  function splitParagraphs(text) {
+    return text.split(/\n\s*\n/).map(trimmed).filter(Boolean);
+  }
+
+  function make(tag, className, text) {
+    var node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined) node.textContent = text;
+    return node;
+  }
+
+  function setBusy(button, busy, label) {
+    button.disabled = busy;
+    button.textContent = label;
+  }
+
+  // --- Which screen is showing ---
+
+  function showView(name) {
+    el('checking-view').hidden = name !== 'checking';
+    el('login-view').hidden = name !== 'login';
+    el('manage-view').hidden = name !== 'manage';
+  }
+
+  // The plain waiting screen. With a retry function it becomes "that failed, try again".
+  function showGate(message, retry) {
+    state.retry = retry || null;
+    el('checking-text').textContent = message;
+    el('checking-retry-btn').hidden = !retry;
+    showView('checking');
+  }
+
+  function showLogin(message, isError) {
+    var status = el('login-status');
+    ui.setMessage(status, message);
+    status.classList.toggle('is-error', Boolean(isError));
+    showView('login');
+  }
+
+  // A lasting message above the tabs, for when the lists could not be refreshed.
+  function showAlert(message, retry) {
+    state.retry = retry;
+    el('manage-alert-text').textContent = message;
+    el('manage-alert').hidden = false;
+  }
+
+  function showTab(name) {
+    TABS.forEach(function (tab) {
+      var selected = tab === name;
+      var button = el('tab-' + tab);
+      button.setAttribute('aria-selected', String(selected));
+      button.tabIndex = selected ? 0 : -1;
+      el('panel-' + tab).hidden = !selected;
+    });
+  }
+
+  function onTabKeydown(ev) {
+    var step = ev.key === 'ArrowRight' ? 1 : ev.key === 'ArrowLeft' ? -1 : 0;
+    if (step === 0) return;
+    var current = TABS.indexOf(ev.target.id.replace('tab-', ''));
+    var next = TABS[(current + step + TABS.length) % TABS.length];
+    showTab(next);
+    el('tab-' + next).focus();
+  }
+
+  // --- Signing in and out ---
+
+  function readSavedToken() {
     try {
       return window.localStorage.getItem(TOKEN_KEY);
     } catch (err) {
+      // The browser blocks storage, so there is no saved sign-in to read.
       return null;
     }
   }
 
-  function saveToken(token) {
+  // Keeps the sign-in for the next visit. Returns false when the browser refuses to store it.
+  function rememberToken(token) {
     state.token = token;
     try {
       if (token) window.localStorage.setItem(TOKEN_KEY, token);
       else window.localStorage.removeItem(TOKEN_KEY);
+      return true;
     } catch (err) {
-      // Ignore storage errors if blocked.
+      return false;
     }
   }
 
-  function showBanner(id, message, isError) {
-    var el = document.getElementById(id);
-    if (!el) return;
-    if (!message) {
-      el.hidden = true;
-      el.textContent = '';
-      el.classList.remove('is-error', 'is-ok');
-      return;
-    }
-    el.textContent = message;
-    el.classList.toggle('is-error', Boolean(isError));
-    el.classList.toggle('is-ok', !isError);
-    el.hidden = false;
-  }
-
-  function handleUnauthorized() {
-    saveToken(null);
+  // The server no longer accepts the sign-in. Go back to the sign-in form but keep what was being
+  // typed: an open article or upload popup is only hidden, and comes back still filled in.
+  function handleSessionEnded() {
+    if (!state.token) return;
+    var interrupted = manage.content.openFormPopup();
+    state.reopenAfterSignIn = interrupted;
+    ui.dismissAll();
+    rememberToken(null);
     state.user = null;
-    renderAuthGate();
-    showBanner('login-status', 'Your session expired or is invalid. Please sign in again.', true);
+    showLogin(
+      interrupted
+        ? 'Your sign-in has ended. Sign in again and what you were working on will still be here.'
+        : 'Your sign-in has ended. Please sign in again.',
+      true
+    );
   }
 
-  async function apiRequest(path, options) {
-    var opts = options || {};
-    var headers = Object.assign({}, opts.headers || {});
-    if (state.token) {
-      headers['Authorization'] = 'Bearer ' + state.token;
-    }
-    var res = await fetch(apiBase + path, Object.assign({}, opts, { headers: headers, cache: 'no-store' }));
-    if (res.status === 204) return null;
-
-    var text = await res.text();
-    var data = null;
-    if (text) {
-      try {
-        data = JSON.parse(text);
-      } catch (err) {
-        data = { error: text };
+  // Checks a saved sign-in when the page opens.
+  async function resumeSession() {
+    showGate('Checking your sign-in…');
+    try {
+      var me = await apiRequest('/auth/me', { keepSession: true });
+      state.user = me.user;
+    } catch (err) {
+      if (err.status === SIGNED_OUT) {
+        rememberToken(null);
+        showLogin('', false);
+        return;
       }
-    }
-    if (res.status === 401 && opts.skipAuthReset !== true) {
-      handleUnauthorized();
-      throw new Error((data && data.error) || 'Unauthorized');
-    }
-    if (!res.ok) {
-      throw new Error((data && data.error) || ('Request failed with status ' + res.status));
-    }
-    return data;
-  }
-
-  function renderAuthGate() {
-    var checkingView = document.getElementById('checking-view');
-    var loginView = document.getElementById('login-view');
-    var manageView = document.getElementById('manage-view');
-    if (checkingView) checkingView.hidden = true;
-
-    if (state.token && state.user) {
-      if (loginView) loginView.hidden = true;
-      if (manageView) manageView.hidden = false;
-    } else {
-      if (loginView) loginView.hidden = false;
-      if (manageView) manageView.hidden = true;
-    }
-  }
-
-  function switchTab(tabId) {
-    state.activeTab = tabId;
-    document.querySelectorAll('[data-manage-tab]').forEach(function (btn) {
-      var active = btn.getAttribute('data-manage-tab') === tabId;
-      btn.setAttribute('aria-pressed', String(active));
-    });
-    document.querySelectorAll('[data-manage-panel]').forEach(function (panel) {
-      panel.hidden = panel.getAttribute('data-manage-panel') !== tabId;
-    });
-  }
-
-  function todayISO() {
-    var d = new Date();
-    var m = String(d.getMonth() + 1).padStart(2, '0');
-    var day = String(d.getDate()).padStart(2, '0');
-    return d.getFullYear() + '-' + m + '-' + day;
-  }
-
-  function formatBytes(bytes) {
-    var n = Number(bytes) || 0;
-    if (n < 1024) return n + ' B';
-    if (n < 1024 * 1024) return Math.round(n / 1024) + ' KB';
-    return (n / (1024 * 1024)).toFixed(1) + ' MB';
-  }
-
-  function updateWordCounter() {
-    var ta = document.getElementById('art-paragraphs');
-    var counter = document.getElementById('art-word-counter');
-    if (!ta || !counter) return;
-    var text = ta.value.replace(/<[^>]+>/g, ' ').trim();
-    var words = text ? text.split(/\s+/).length : 0;
-    var paras = ta.value.split(/\n\s*\n/).filter(function (s) {
-      return s.trim().length > 0;
-    }).length;
-    counter.textContent = paras + (paras === 1 ? ' paragraph' : ' paragraphs') + ' · ' + words + ' words';
-  }
-
-  function resetArticleForm() {
-    state.editingArticleId = null;
-    state.articleImageFileId = null;
-    state.articleAttachmentFileId = null;
-    state.articleAttachmentName = '';
-
-    document.getElementById('article-form-heading').textContent = 'New article';
-    document.getElementById('art-submit-btn').textContent = 'Publish article';
-    document.getElementById('art-cancel-btn').hidden = true;
-
-    document.getElementById('art-title').value = '';
-    document.getElementById('art-slug').value = '';
-    document.getElementById('art-date').value = todayISO();
-    document.getElementById('art-authors').value = state.portfolio ? state.portfolio.name : '';
-    document.getElementById('art-dek').value = '';
-    document.getElementById('art-source-url').value = '';
-    document.getElementById('art-source-label').value = state.portfolio ? state.portfolio.publication : '';
-    document.getElementById('art-ext-image').value = '';
-    document.getElementById('art-image-alt').value = '';
-    document.getElementById('art-image-credit').value = '';
-    document.getElementById('art-paragraphs').value = '';
-    document.getElementById('art-import-file').value = '';
-    document.getElementById('art-image-file').value = '';
-    document.getElementById('art-attach-file').value = '';
-
-    renderArticleUploadBadges();
-    updateWordCounter();
-  }
-
-  function renderArticleUploadBadges() {
-    var imgStatus = document.getElementById('art-image-status');
-    var clearImgBtn = document.getElementById('art-clear-image-btn');
-    if (imgStatus) {
-      imgStatus.textContent = state.articleImageFileId ? 'Uploaded cover image attached' : 'No uploaded cover image';
-    }
-    if (clearImgBtn) {
-      clearImgBtn.hidden = !state.articleImageFileId;
-    }
-
-    var attStatus = document.getElementById('art-attach-status');
-    var clearAttBtn = document.getElementById('art-clear-attach-btn');
-    if (attStatus) {
-      attStatus.textContent = state.articleAttachmentFileId
-        ? 'Attached: ' + (state.articleAttachmentName || 'file')
-        : 'No downloadable attachment';
-    }
-    if (clearAttBtn) {
-      clearAttBtn.hidden = !state.articleAttachmentFileId;
-    }
-  }
-
-  function populateArticleForm(article) {
-    state.editingArticleId = article.id;
-    state.articleImageFileId = article.imageFileId || null;
-    state.articleAttachmentFileId = article.attachmentFileId || null;
-    state.articleAttachmentName = article.attachmentName || '';
-
-    document.getElementById('article-form-heading').textContent = 'Edit article';
-    document.getElementById('art-submit-btn').textContent = 'Save changes';
-    document.getElementById('art-cancel-btn').hidden = false;
-
-    document.getElementById('art-title').value = article.title || '';
-    document.getElementById('art-slug').value = article.slug || '';
-    document.getElementById('art-section').value = article.section || 'News';
-    document.getElementById('art-date').value = article.date || todayISO();
-    document.getElementById('art-authors').value = (article.authors || []).join(', ');
-    document.getElementById('art-dek').value = article.dek || '';
-    document.getElementById('art-source-url').value = article.sourceUrl || '';
-    document.getElementById('art-source-label').value = article.sourceLabel || '';
-    document.getElementById('art-ext-image').value = article.externalImageUrl || '';
-    document.getElementById('art-image-alt').value = article.imageAlt || '';
-    document.getElementById('art-image-credit').value = article.credit || '';
-    document.getElementById('art-paragraphs').value = (article.paragraphs || []).join('\n\n');
-
-    renderArticleUploadBadges();
-    updateWordCounter();
-    document.getElementById('article-form-heading').scrollIntoView({ behavior: 'smooth', block: 'start' });
-  }
-
-  function renderSectionSelect() {
-    var sel = document.getElementById('art-section');
-    if (!sel || !state.portfolio) return;
-    var current = sel.value;
-    sel.textContent = '';
-    var list = (state.portfolio.sections && state.portfolio.sections.length) ? state.portfolio.sections : ['News', 'Culture'];
-    list.forEach(function (sec) {
-      var opt = document.createElement('option');
-      opt.value = sec;
-      opt.textContent = sec;
-      sel.appendChild(opt);
-    });
-    if (current) sel.value = current;
-  }
-
-  function renderArticlesList() {
-    var listEl = document.getElementById('manage-articles-list');
-    if (!listEl) return;
-    listEl.textContent = '';
-
-    if (state.articles.length === 0) {
-      var p = document.createElement('p');
-      p.className = 'muted';
-      p.textContent = 'No articles published yet.';
-      listEl.appendChild(p);
+      // Anything else (no connection, server starting) says nothing about the sign-in, so keep it.
+      showGate(err.message, resumeSession);
       return;
     }
-
-    state.articles.forEach(function (art) {
-      var row = document.createElement('div');
-      row.className = 'manage-item';
-
-      var info = document.createElement('div');
-      info.className = 'manage-item-info';
-      var meta = document.createElement('p');
-      meta.className = 'meta';
-      meta.textContent = 'No. ' + String(art.number).padStart(2, '0') + ' · ' + art.section + ' · ' + art.date + ' · ' + art.wordCount + ' words';
-      var title = document.createElement('h4');
-      title.textContent = art.title;
-      info.appendChild(meta);
-      info.appendChild(title);
-      row.appendChild(info);
-
-      var actions = document.createElement('div');
-      actions.className = 'manage-item-actions';
-
-      var viewA = document.createElement('a');
-      viewA.className = 'btn';
-      viewA.href = '../story/?slug=' + encodeURIComponent(art.slug);
-      viewA.target = '_blank';
-      viewA.rel = 'noopener';
-      viewA.textContent = 'View';
-      actions.appendChild(viewA);
-
-      var editBtn = document.createElement('button');
-      editBtn.type = 'button';
-      editBtn.className = 'btn';
-      editBtn.textContent = 'Edit';
-      editBtn.addEventListener('click', function () {
-        showBanner('article-status', '');
-        populateArticleForm(art);
-      });
-      actions.appendChild(editBtn);
-
-      var delBtn = document.createElement('button');
-      delBtn.type = 'button';
-      delBtn.className = 'btn btn-danger';
-      delBtn.textContent = 'Delete';
-      var armed = false;
-      delBtn.addEventListener('click', async function () {
-        if (!armed) {
-          armed = true;
-          delBtn.textContent = 'Confirm delete';
-          setTimeout(function () {
-            armed = false;
-            delBtn.textContent = 'Delete';
-          }, 4000);
-          return;
-        }
-        delBtn.disabled = true;
-        try {
-          await apiRequest('/api/portfolios/' + encodeURIComponent(slug) + '/articles/' + encodeURIComponent(art.id), {
-            method: 'DELETE',
-          });
-          if (state.editingArticleId === art.id) resetArticleForm();
-          await refreshPortfolio();
-          showBanner('article-status', 'Deleted "' + art.title + '".', false);
-        } catch (err) {
-          showBanner('article-status', err.message, true);
-        } finally {
-          delBtn.disabled = false;
-        }
-      });
-      actions.appendChild(delBtn);
-
-      row.appendChild(actions);
-      listEl.appendChild(row);
-    });
+    await enterManage();
   }
 
-  function renderDocumentsList() {
-    var listEl = document.getElementById('manage-documents-list');
-    if (!listEl) return;
-    listEl.textContent = '';
-
-    if (state.documents.length === 0) {
-      var p = document.createElement('p');
-      p.className = 'muted';
-      p.textContent = 'No documents uploaded yet.';
-      listEl.appendChild(p);
+  async function enterManage() {
+    showGate('Loading your portfolio…');
+    try {
+      await loadPortfolio();
+    } catch (err) {
+      showGate(err.message, enterManage);
       return;
     }
+    el('manage-alert').hidden = true;
+    showView('manage');
 
-    state.documents.forEach(function (doc) {
-      var row = document.createElement('div');
-      row.className = 'manage-item';
-
-      var info = document.createElement('div');
-      info.className = 'manage-item-info';
-      var meta = document.createElement('p');
-      meta.className = 'meta';
-      meta.textContent = (doc.category ? doc.category + ' · ' : '') + doc.date + ' · ' + doc.originalName + ' (' + formatBytes(doc.sizeBytes) + ')';
-      var title = document.createElement('h4');
-      title.textContent = doc.title;
-      info.appendChild(meta);
-      info.appendChild(title);
-      if (doc.description) {
-        var desc = document.createElement('p');
-        desc.className = 'muted';
-        desc.textContent = doc.description;
-        info.appendChild(desc);
-      }
-      row.appendChild(info);
-
-      var actions = document.createElement('div');
-      actions.className = 'manage-item-actions';
-
-      var dlA = document.createElement('a');
-      dlA.className = 'btn';
-      dlA.href = resolveApiUrl(doc.downloadUrl);
-      dlA.target = '_blank';
-      dlA.rel = 'noopener';
-      dlA.textContent = 'Download';
-      actions.appendChild(dlA);
-
-      var delBtn = document.createElement('button');
-      delBtn.type = 'button';
-      delBtn.className = 'btn btn-danger';
-      delBtn.textContent = 'Delete';
-      var armed = false;
-      delBtn.addEventListener('click', async function () {
-        if (!armed) {
-          armed = true;
-          delBtn.textContent = 'Confirm delete';
-          setTimeout(function () {
-            armed = false;
-            delBtn.textContent = 'Delete';
-          }, 4000);
-          return;
-        }
-        delBtn.disabled = true;
-        try {
-          await apiRequest('/api/portfolios/' + encodeURIComponent(slug) + '/documents/' + encodeURIComponent(doc.id), {
-            method: 'DELETE',
-          });
-          await refreshPortfolio();
-          showBanner('doc-status', 'Deleted "' + doc.title + '".', false);
-        } catch (err) {
-          showBanner('doc-status', err.message, true);
-        } finally {
-          delBtn.disabled = false;
-        }
-      });
-      actions.appendChild(delBtn);
-
-      row.appendChild(actions);
-      listEl.appendChild(row);
-    });
+    var interrupted = state.reopenAfterSignIn;
+    state.reopenAfterSignIn = null;
+    if (interrupted) manage.content.reopenPopup(interrupted);
   }
 
-  function renderFactsEditor() {
-    var container = document.getElementById('facts-editor');
-    if (!container) return;
-    container.textContent = '';
-
-    state.facts.forEach(function (fact, idx) {
-      var row = document.createElement('div');
-      row.className = 'fact-edit-row';
-
-      var lbl = document.createElement('input');
-      lbl.type = 'text';
-      lbl.placeholder = 'Label (e.g. Role)';
-      lbl.value = fact.label || '';
-      lbl.addEventListener('input', function () {
-        state.facts[idx].label = lbl.value;
-      });
-
-      var val = document.createElement('input');
-      val.type = 'text';
-      val.placeholder = 'Value (e.g. News Reporter)';
-      val.value = fact.value || '';
-      val.addEventListener('input', function () {
-        state.facts[idx].value = val.value;
-      });
-
-      var url = document.createElement('input');
-      url.type = 'url';
-      url.placeholder = 'Optional link (https://...)';
-      url.value = fact.url || '';
-      url.addEventListener('input', function () {
-        state.facts[idx].url = url.value;
-      });
-
-      var rem = document.createElement('button');
-      rem.type = 'button';
-      rem.className = 'btn btn-danger';
-      rem.textContent = 'Remove';
-      rem.addEventListener('click', function () {
-        state.facts.splice(idx, 1);
-        renderFactsEditor();
-      });
-
-      row.appendChild(lbl);
-      row.appendChild(val);
-      row.appendChild(url);
-      row.appendChild(rem);
-      container.appendChild(row);
-    });
-  }
-
-  function populateProfileForm() {
-    var p = state.portfolio;
-    if (!p) return;
-    document.getElementById('prof-name').value = p.name || '';
-    document.getElementById('prof-role').value = p.role || '';
-    document.getElementById('prof-headline').value = p.headline || '';
-    document.getElementById('prof-publication').value = p.publication || '';
-    document.getElementById('prof-author-url').value = p.authorUrl || '';
-    document.getElementById('prof-author-label').value = p.authorLinkLabel || '';
-    document.getElementById('prof-sections').value = (p.sections || []).join(', ');
-    document.getElementById('prof-footer-note').value = p.footerNote || '';
-    document.getElementById('prof-bio').value = (p.bio || []).join('\n\n');
-
-    state.portraitFileId = p.portraitFileId || null;
-    state.facts = (p.facts || []).map(function (f) {
-      return { label: f.label || '', value: f.value || '', url: f.url || '' };
-    });
-    renderFactsEditor();
-
-    var pPreview = document.getElementById('prof-portrait-preview');
-    var pClear = document.getElementById('prof-clear-portrait-btn');
-    if (pPreview) {
-      if (p.portraitUrl) {
-        pPreview.src = resolveApiUrl(p.portraitUrl);
-        pPreview.hidden = false;
-      } else {
-        pPreview.hidden = true;
-      }
+  // The password request answers 401 both for a wrong current password and for an ended sign-in.
+  // Asking the server who is signed in tells the two apart; if the sign-in has ended, that request
+  // sends the owner to the sign-in form.
+  async function isStillSignedIn() {
+    try {
+      await apiRequest('/auth/me');
+    } catch (err) {
+      if (err.status === SIGNED_OUT) return false;
     }
-    if (pClear) pClear.hidden = !state.portraitFileId;
+    return true;
   }
 
-  function renderThemePicker() {
-    var container = document.getElementById('manage-theme-options');
-    if (!container || !window.PortfolioTheme || !state.portfolio) return;
-    container.textContent = '';
-
-    window.PortfolioTheme.THEMES.forEach(function (theme) {
-      var label = document.createElement('label');
-      label.className = 'theme-option';
-
-      var input = document.createElement('input');
-      input.type = 'radio';
-      input.name = 'manage-site-theme';
-      input.value = theme.id;
-      input.checked = theme.id === state.portfolio.theme;
-      input.addEventListener('change', async function () {
-        window.PortfolioTheme.applyById(theme.id);
-        showBanner('theme-status', 'Saving theme "' + theme.name + '"…', false);
-        try {
-          var res = await apiRequest('/api/portfolios/' + encodeURIComponent(slug) + '/profile', {
-            method: 'PATCH',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ theme: theme.id }),
-          });
-          state.portfolio = res.portfolio;
-          window.PortfolioTheme.cacheTheme(theme.id);
-          showBanner('theme-status', 'Theme saved as "' + theme.name + '" for all visitors.', false);
-        } catch (err) {
-          showBanner('theme-status', err.message, true);
-        }
+  async function onLoginSubmit(ev) {
+    ev.preventDefault();
+    var button = el('login-submit-btn');
+    var reply;
+    ui.setMessage(el('login-status'), '');
+    setBusy(button, true, 'Signing in…');
+    try {
+      reply = await apiRequest('/auth/login', {
+        method: 'POST',
+        json: { username: el('login-username').value.trim(), password: el('login-password').value },
+        keepSession: true,
       });
+    } catch (err) {
+      showLogin(err.message, true);
+      return;
+    } finally {
+      setBusy(button, false, 'Sign in');
+    }
 
-      var nameEl = document.createElement('span');
-      nameEl.className = 'theme-name';
-      nameEl.textContent = theme.name;
-
-      var noteEl = document.createElement('span');
-      noteEl.className = 'theme-desc';
-      noteEl.textContent = theme.note;
-
-      label.appendChild(input);
-      label.appendChild(window.PortfolioTheme.buildSwatch(theme.id));
-      label.appendChild(nameEl);
-      label.appendChild(noteEl);
-      container.appendChild(label);
-    });
+    var remembered = rememberToken(reply.token);
+    state.user = reply.user;
+    el('login-password').value = '';
+    await enterManage();
+    if (!remembered) ui.toast('Signed in for this visit only. This browser is not saving sign-ins.');
   }
 
-  async function refreshPortfolio() {
-    var data = await apiRequest('/api/portfolios/' + encodeURIComponent(slug));
+  async function onSignOut() {
+    if (manage.profile.hasUnsavedChanges()) {
+      var leave = await ui.confirm({
+        title: 'Sign out without saving?',
+        message: 'Your profile changes have not been saved.',
+        confirmLabel: 'Sign out',
+        cancelLabel: 'Stay',
+        danger: true,
+      });
+      if (!leave) return;
+    }
+
+    var button = el('logout-btn');
+    var confirmedByServer = true;
+    button.disabled = true;
+    try {
+      await apiRequest('/auth/logout', { method: 'POST', keepSession: true });
+    } catch (err) {
+      // A 401 means the server had already ended this sign-in, which is what was wanted.
+      confirmedByServer = err.status === SIGNED_OUT;
+    } finally {
+      button.disabled = false;
+    }
+    rememberToken(null);
+    state.user = null;
+    manage.profile.forget();
+    showLogin(
+      confirmedByServer
+        ? 'You are signed out.'
+        : 'You are signed out on this device, but the server could not be reached to confirm it.',
+      !confirmedByServer
+    );
+  }
+
+  // --- Loading the portfolio ---
+
+  async function loadPortfolio() {
+    var data = await apiRequest('');
     state.portfolio = data.portfolio;
-    state.articles = data.articles || [];
-    state.documents = data.documents || [];
+    state.articles = data.articles;
+    state.documents = data.documents;
 
-    if (window.PortfolioTheme) {
-      window.PortfolioTheme.applyById(state.portfolio.theme);
-      window.PortfolioTheme.cacheTheme(state.portfolio.theme);
-    }
-    var whoLabel = document.getElementById('signed-in-user');
-    if (whoLabel && state.user) {
-      whoLabel.textContent = state.user.displayName + ' (@' + state.user.username + ') · ' + state.portfolio.name;
-    }
-
-    renderSectionSelect();
-    renderArticlesList();
-    renderDocumentsList();
-    populateProfileForm();
-    renderThemePicker();
+    themes.applyById(state.portfolio.theme);
+    themes.cacheTheme(state.portfolio.theme);
+    el('signed-in-user').textContent = 'Signed in as ' + state.user.displayName;
+    manage.content.render();
+    manage.profile.render();
   }
 
-  async function uploadFile(kind, file) {
-    var fd = new FormData();
-    fd.append('kind', kind);
-    fd.append('file', file);
-    var res = await apiRequest('/api/portfolios/' + encodeURIComponent(slug) + '/files', {
-      method: 'POST',
-      body: fd,
-    });
-    return res.file;
+  // Refreshes the lists after something was saved or deleted. The change itself already went
+  // through, so if only the refresh fails, say exactly that and offer to try again.
+  // Redrawing a list removes the button that had keyboard focus; "focusAfter" takes it instead.
+  async function reloadAfterChange(focusAfter) {
+    try {
+      await loadPortfolio();
+    } catch (err) {
+      showAlert('Your change was saved, but this page could not refresh. ' + err.message, function () {
+        reloadAfterChange(focusAfter);
+      });
+      return;
+    }
+    el('manage-alert').hidden = true;
+    if (document.activeElement === document.body) focusAfter.focus({ preventScroll: true });
   }
 
-  function wireEvents() {
-    // Login form
-    var loginForm = document.getElementById('login-form');
-    if (loginForm) {
-      loginForm.addEventListener('submit', async function (ev) {
-        ev.preventDefault();
-        var btn = document.getElementById('login-submit-btn');
-        var username = document.getElementById('login-username').value.trim();
-        var password = document.getElementById('login-password').value;
-        showBanner('login-status', '');
-        btn.disabled = true;
-        btn.textContent = 'Signing in…';
-        try {
-          var data = await apiRequest('/api/portfolios/' + encodeURIComponent(slug) + '/auth/login', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ username: username, password: password }),
-            skipAuthReset: true,
-          });
-          saveToken(data.token);
-          state.user = data.user;
-          document.getElementById('login-password').value = '';
-          await refreshPortfolio();
-          resetArticleForm();
-          document.getElementById('doc-date').value = todayISO();
-          renderAuthGate();
-        } catch (err) {
-          showBanner('login-status', err.message, true);
-        } finally {
-          btn.disabled = false;
-          btn.textContent = 'Sign in';
-        }
-      });
-    }
+  // --- Shared with the other two files, and start-up ---
 
-    // Sign out
-    var logoutBtn = document.getElementById('logout-btn');
-    if (logoutBtn) {
-      logoutBtn.addEventListener('click', async function () {
-        try {
-          await apiRequest('/api/portfolios/' + encodeURIComponent(slug) + '/auth/logout', { method: 'POST', skipAuthReset: true });
-        } catch (err) {
-          // Always clear local session even if server returned already expired.
-        }
-        saveToken(null);
-        state.user = null;
-        renderAuthGate();
-        showBanner('login-status', 'Signed out.', false);
-      });
-    }
+  // What manage-content.js and manage-profile.js use from here. Each adds its own entry
+  // (Manage.content, Manage.profile) with the functions this file calls in return.
+  var manage = {
+    state: state,
+    SIGNED_OUT: SIGNED_OUT,
+    apiRequest: apiRequest,
+    uploadFile: uploadFile,
+    fileUrl: fileUrl,
+    isStillSignedIn: isStillSignedIn,
+    reloadAfterChange: reloadAfterChange,
+    todayISO: todayISO,
+    plural: plural,
+    splitNames: splitNames,
+    splitParagraphs: splitParagraphs,
+    make: make,
+    setBusy: setBusy,
+  };
+  window.Manage = manage;
 
-    // Tabs
-    document.querySelectorAll('[data-manage-tab]').forEach(function (btn) {
-      btn.addEventListener('click', function () {
-        switchTab(btn.getAttribute('data-manage-tab'));
-      });
-    });
-
-    // Import .docx/.txt/.md preview
-    var importInput = document.getElementById('art-import-file');
-    if (importInput) {
-      importInput.addEventListener('change', async function () {
-        var file = importInput.files && importInput.files[0];
-        if (!file) return;
-        showBanner('article-status', 'Importing "' + file.name + '"…', false);
-        try {
-          var fd = new FormData();
-          fd.append('file', file);
-          var res = await apiRequest('/api/portfolios/' + encodeURIComponent(slug) + '/articles/import-preview', {
-            method: 'POST',
-            body: fd,
-          });
-          if (res.title) document.getElementById('art-title').value = res.title;
-          if (res.dek) document.getElementById('art-dek').value = res.dek;
-          if (res.paragraphs && res.paragraphs.length) {
-            document.getElementById('art-paragraphs').value = res.paragraphs.join('\n\n');
-          }
-          updateWordCounter();
-          showBanner('article-status', 'Imported "' + file.name + '". Review and click Publish when ready.', false);
-        } catch (err) {
-          showBanner('article-status', err.message, true);
-        }
-      });
-    }
-
-    // Cover photo upload
-    var imgInput = document.getElementById('art-image-file');
-    if (imgInput) {
-      imgInput.addEventListener('change', async function () {
-        var file = imgInput.files && imgInput.files[0];
-        if (!file) return;
-        showBanner('article-status', 'Uploading cover photo…', false);
-        try {
-          var uploaded = await uploadFile('image', file);
-          state.articleImageFileId = uploaded.id;
-          document.getElementById('art-ext-image').value = '';
-          renderArticleUploadBadges();
-          showBanner('article-status', 'Cover photo uploaded.', false);
-        } catch (err) {
-          showBanner('article-status', err.message, true);
-        }
-      });
-    }
-
-    document.getElementById('art-clear-image-btn').addEventListener('click', function () {
-      state.articleImageFileId = null;
-      document.getElementById('art-image-file').value = '';
-      renderArticleUploadBadges();
-    });
-
-    // Attachment upload
-    var attachInput = document.getElementById('art-attach-file');
-    if (attachInput) {
-      attachInput.addEventListener('change', async function () {
-        var file = attachInput.files && attachInput.files[0];
-        if (!file) return;
-        showBanner('article-status', 'Uploading attachment…', false);
-        try {
-          var uploaded = await uploadFile('document', file);
-          state.articleAttachmentFileId = uploaded.id;
-          state.articleAttachmentName = uploaded.originalName;
-          renderArticleUploadBadges();
-          showBanner('article-status', 'Attachment uploaded.', false);
-        } catch (err) {
-          showBanner('article-status', err.message, true);
-        }
-      });
-    }
-
-    document.getElementById('art-clear-attach-btn').addEventListener('click', function () {
-      state.articleAttachmentFileId = null;
-      state.articleAttachmentName = '';
-      document.getElementById('art-attach-file').value = '';
-      renderArticleUploadBadges();
-    });
-
-    document.getElementById('art-paragraphs').addEventListener('input', updateWordCounter);
-    document.getElementById('art-cancel-btn').addEventListener('click', function () {
-      showBanner('article-status', '');
-      resetArticleForm();
-    });
-
-    // Publish / Save article
-    document.getElementById('article-form').addEventListener('submit', async function (ev) {
-      ev.preventDefault();
-      var btn = document.getElementById('art-submit-btn');
-      showBanner('article-status', '');
-
-      var paragraphs = document.getElementById('art-paragraphs').value
-        .split(/\n\s*\n/)
-        .map(function (s) { return s.trim(); })
-        .filter(Boolean);
-      var authors = document.getElementById('art-authors').value
-        .split(',')
-        .map(function (s) { return s.trim(); })
-        .filter(Boolean);
-
-      var payload = {
-        title: document.getElementById('art-title').value.trim(),
-        slug: document.getElementById('art-slug').value.trim(),
-        section: document.getElementById('art-section').value.trim(),
-        date: document.getElementById('art-date').value.trim(),
-        authors: authors,
-        dek: document.getElementById('art-dek').value.trim(),
-        sourceUrl: document.getElementById('art-source-url').value.trim(),
-        sourceLabel: document.getElementById('art-source-label').value.trim(),
-        imageFileId: state.articleImageFileId,
-        externalImageUrl: document.getElementById('art-ext-image').value.trim(),
-        imageAlt: document.getElementById('art-image-alt').value.trim(),
-        credit: document.getElementById('art-image-credit').value.trim(),
-        attachmentFileId: state.articleAttachmentFileId,
-        paragraphs: paragraphs,
-      };
-
-      btn.disabled = true;
-      try {
-        if (state.editingArticleId) {
-          await apiRequest('/api/portfolios/' + encodeURIComponent(slug) + '/articles/' + encodeURIComponent(state.editingArticleId), {
-            method: 'PATCH',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(payload),
-          });
-          await refreshPortfolio();
-          resetArticleForm();
-          showBanner('article-status', 'Article updated.', false);
-        } else {
-          await apiRequest('/api/portfolios/' + encodeURIComponent(slug) + '/articles', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(payload),
-          });
-          await refreshPortfolio();
-          resetArticleForm();
-          showBanner('article-status', 'Article published.', false);
-        }
-      } catch (err) {
-        showBanner('article-status', err.message, true);
-      } finally {
-        btn.disabled = false;
-      }
-    });
-
-    // Document upload form
-    document.getElementById('document-form').addEventListener('submit', async function (ev) {
-      ev.preventDefault();
-      var fileInput = document.getElementById('doc-file');
-      var file = fileInput.files && fileInput.files[0];
-      if (!file) {
-        showBanner('doc-status', 'Choose a file to upload.', true);
-        return;
-      }
-      var btn = document.getElementById('doc-submit-btn');
-      btn.disabled = true;
-      showBanner('doc-status', 'Uploading document…', false);
-
-      try {
-        var fd = new FormData();
-        fd.append('file', file);
-        fd.append('title', document.getElementById('doc-title').value.trim());
-        fd.append('category', document.getElementById('doc-category').value.trim());
-        fd.append('date', document.getElementById('doc-date').value.trim());
-        fd.append('description', document.getElementById('doc-description').value.trim());
-
-        await apiRequest('/api/portfolios/' + encodeURIComponent(slug) + '/documents', {
-          method: 'POST',
-          body: fd,
-        });
-        document.getElementById('document-form').reset();
-        document.getElementById('doc-date').value = todayISO();
-        await refreshPortfolio();
-        showBanner('doc-status', 'Document uploaded.', false);
-      } catch (err) {
-        showBanner('doc-status', err.message, true);
-      } finally {
-        btn.disabled = false;
-      }
-    });
-
-    // Portrait photo upload
-    document.getElementById('prof-portrait-file').addEventListener('change', async function (ev) {
-      var file = ev.target.files && ev.target.files[0];
-      if (!file) return;
-      showBanner('profile-status', 'Uploading portrait photo…', false);
-      try {
-        var uploaded = await uploadFile('image', file);
-        state.portraitFileId = uploaded.id;
-        var prev = document.getElementById('prof-portrait-preview');
-        prev.src = resolveApiUrl(uploaded.url);
-        prev.hidden = false;
-        document.getElementById('prof-clear-portrait-btn').hidden = false;
-        showBanner('profile-status', 'Portrait uploaded. Click Save personal info to publish.', false);
-      } catch (err) {
-        showBanner('profile-status', err.message, true);
-      }
-    });
-
-    document.getElementById('prof-clear-portrait-btn').addEventListener('click', function () {
-      state.portraitFileId = null;
-      document.getElementById('prof-portrait-file').value = '';
-      document.getElementById('prof-portrait-preview').hidden = true;
-      document.getElementById('prof-clear-portrait-btn').hidden = true;
-    });
-
-    document.getElementById('add-fact-btn').addEventListener('click', function () {
-      state.facts.push({ label: '', value: '', url: '' });
-      renderFactsEditor();
-    });
-
-    // Save personal info
-    document.getElementById('profile-form').addEventListener('submit', async function (ev) {
-      ev.preventDefault();
-      var btn = document.getElementById('prof-submit-btn');
-      btn.disabled = true;
-      showBanner('profile-status', '');
-
-      var bio = document.getElementById('prof-bio').value
-        .split(/\n\s*\n/)
-        .map(function (s) { return s.trim(); })
-        .filter(Boolean);
-      var sections = document.getElementById('prof-sections').value
-        .split(',')
-        .map(function (s) { return s.trim(); })
-        .filter(Boolean);
-
-      try {
-        var res = await apiRequest('/api/portfolios/' + encodeURIComponent(slug) + '/profile', {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            name: document.getElementById('prof-name').value.trim(),
-            role: document.getElementById('prof-role').value.trim(),
-            headline: document.getElementById('prof-headline').value.trim(),
-            publication: document.getElementById('prof-publication').value.trim(),
-            authorUrl: document.getElementById('prof-author-url').value.trim(),
-            authorLinkLabel: document.getElementById('prof-author-label').value.trim(),
-            sections: sections,
-            footerNote: document.getElementById('prof-footer-note').value.trim(),
-            portraitFileId: state.portraitFileId,
-            bio: bio,
-            facts: state.facts,
-          }),
-        });
-        state.portfolio = res.portfolio;
-        await refreshPortfolio();
-        showBanner('profile-status', 'Personal info saved.', false);
-      } catch (err) {
-        showBanner('profile-status', err.message, true);
-      } finally {
-        btn.disabled = false;
-      }
-    });
-
-    // Change password
-    document.getElementById('password-form').addEventListener('submit', async function (ev) {
-      ev.preventDefault();
-      var cur = document.getElementById('pw-current').value;
-      var next = document.getElementById('pw-next').value;
-      var conf = document.getElementById('pw-confirm').value;
-      if (next !== conf) {
-        showBanner('password-status', 'New passwords do not match.', true);
-        return;
-      }
-      var btn = document.getElementById('pw-submit-btn');
-      btn.disabled = true;
-      showBanner('password-status', '');
-      try {
-        await apiRequest('/api/portfolios/' + encodeURIComponent(slug) + '/auth/password', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ currentPassword: cur, newPassword: next }),
-        });
-        document.getElementById('password-form').reset();
-        showBanner('password-status', 'Password updated and older sessions signed out.', false);
-      } catch (err) {
-        showBanner('password-status', err.message, true);
-      } finally {
-        btn.disabled = false;
-      }
-    });
+  function retry() {
+    if (state.retry) state.retry();
   }
 
-  async function init() {
-    wireEvents();
-    var token = readToken();
+  function init() {
+    el('login-form').addEventListener('submit', onLoginSubmit);
+    el('logout-btn').addEventListener('click', onSignOut);
+    el('checking-retry-btn').addEventListener('click', retry);
+    el('manage-alert-retry-btn').addEventListener('click', retry);
+    TABS.forEach(function (tab) {
+      el('tab-' + tab).addEventListener('click', function () {
+        showTab(tab);
+      });
+      el('tab-' + tab).addEventListener('keydown', onTabKeydown);
+    });
+    manage.content.wire();
+    manage.profile.wire();
+
+    // The browser's own "leave this page?" question when typing would be lost.
+    window.addEventListener('beforeunload', function (ev) {
+      if (!manage.content.unsavedWork() && !manage.profile.hasUnsavedChanges()) return;
+      ev.preventDefault();
+      ev.returnValue = '';
+    });
+
+    var token = readSavedToken();
     if (!token) {
-      renderAuthGate();
+      showLogin('', false);
       return;
     }
     state.token = token;
-    try {
-      var me = await apiRequest('/api/portfolios/' + encodeURIComponent(slug) + '/auth/me', { skipAuthReset: true });
-      state.user = me.user;
-      await refreshPortfolio();
-      resetArticleForm();
-      document.getElementById('doc-date').value = todayISO();
-      renderAuthGate();
-    } catch (err) {
-      saveToken(null);
-      state.user = null;
-      renderAuthGate();
-    }
+    resumeSession();
   }
 
   document.addEventListener('DOMContentLoaded', init);
